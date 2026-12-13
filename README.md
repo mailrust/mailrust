@@ -125,7 +125,7 @@ For the team inbox: Front, Help Scout or a shared Gmail. For newsletters: Mailch
 
 ## Licensing
 
-mailrust is open core:
+Copyright (C) 2026 Denis Kataev. mailrust is open core:
 
 - The mail client is licensed under the [GNU AGPL v3](LICENSE).
 - The files that carry `SPDX-License-Identifier: LicenseRef-mailrust-EE` form mailrust Business and are licensed under the [mailrust Enterprise Edition License](LICENSE-EE). Using them in production needs a license key from [mailrust.com](https://mailrust.com/pricing).
