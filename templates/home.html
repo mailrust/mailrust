@@ -1,0 +1,43 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.app_name }} — {{ t.home_tagline }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   The front-door placeholder.
+
+   Not a shop window but a sign on the door: whoever came on business knows where
+   to click; everyone else only needs to understand what this is and whose.
+
+   The whole scene is one picture: emails come out of the dark to the mailbox, drop
+   into it and fade. Nothing blinks or asks for attention.
+   ═══════════════════════════════════════════════════════════════════ #}
+<main class="home">
+  <canvas class="home__flow" data-letters aria-hidden="true"></canvas>
+
+  <header class="home__bar">
+    {{ ui.brand(t.app_name) }}
+    <a class="btn btn--outline" href="/login">{{ t.login_submit }}{{ ui.icon("arrow-right") }}</a>
+  </header>
+
+  <div class="home__center">
+    <h1 class="home__word">mailrust</h1>
+    <p class="home__line">{{ t.home_tagline }}</p>
+
+    {# Three lines instead of a feature list: on one screen a list
+       turns into small print nobody reads. Here
+       the main thing is said: whose server, whose keys, who is looking. #}
+    <ul class="home__marks">
+      <li class="home__mark"><span class="dot" aria-hidden="true"></span>{{ t.home_mark_own }}</li>
+      <li class="home__mark"><span class="dot" aria-hidden="true"></span>{{ t.home_mark_keys }}</li>
+      <li class="home__mark"><span class="dot" aria-hidden="true"></span>{{ t.home_mark_quiet }}</li>
+    </ul>
+  </div>
+
+  <footer class="home__foot">
+    <span>mailrust.com</span>
+    {{ ui.locale_switch(locales, locale) }}
+  </footer>
+</main>
+{% endblock %}

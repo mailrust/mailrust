@@ -1,0 +1,128 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.tasks_title }} — {{ t.app_name }}{% endblock %}
+
+{# A task row. On the left the "done" mark: one button, no question.
+   The row opens into an edit in place, like an entry in contacts. #}
+{% macro task_row(task, t, here) %}
+<li class="book__item{% if task.late %} is-late{% endif %}{% if task.done %} is-done{% endif %}" data-task="{{ task.id }}">
+  <form class="taskcheck" method="post" action="/tasks" data-live>
+    <input type="hidden" name="id" value="{{ task.id }}">
+    <input type="hidden" name="back" value="{{ here }}">
+    <button class="taskcheck__hit" type="submit" name="action" value="{{ 'undone' if task.done else 'done' }}"
+            data-tip="{{ t.task_undo_done if task.done else t.task_mark_done }}" data-tip-side="left"
+            aria-label="{{ t.task_undo_done if task.done else t.task_mark_done }}: {{ task.title }}"><span class="taskcheck__box">{{ ui.icon("check", "icon--sm") }}</span></button>
+  </form>
+  <details class="book__fold"{% if task.open %} open{% endif %}>
+    <summary class="book__head book__head--task">
+      <span class="book__name">{{ task.title }}</span>
+      {# The email the task came from: from whom and about what. #}
+      <span class="book__addr">{% if task.from_letter %}{{ task.sender }}{% if task.sender and task.subject %} · {% endif %}{{ task.subject }}{% endif %}</span>
+      <span class="book__last" data-task-due>{{ task.done_when if task.done else task.due }}</span>
+      <span class="book__acts">
+        {% if task.link %}{{ ui.icon_link(task.link, "mail", t.task_open_letter, "btn--sm", "left") }}{% endif %}
+        {% if task.lead_link %}{{ ui.icon_link(task.lead_link, "megaphone", t.task_open_lead, "btn--sm", "left", "data-task-lead") }}{% endif %}
+      </span>
+    </summary>
+    <div class="book__body">
+      <form class="form" method="post" action="/tasks" data-live>
+        <input type="hidden" name="id" value="{{ task.id }}">
+        <input type="hidden" name="back" value="{{ here }}">
+        {{ ui.field(t.task_title, "title", task.title, "text", "", "", true) }}
+        {{ ui.when(t.task_due, "due", task.due_value, t.when_none, t.when_done, t.when_clear) }}
+        {{ ui.area(t.task_notes, "notes", task.notes, 2) }}
+        <div class="form__foot">
+          <button class="btn btn--primary" type="submit" name="action" value="edit">{{ t.settings_save }}</button>
+          <button class="btn btn--danger" type="submit" name="action" value="drop" formnovalidate>
+            {{ ui.icon("trash") }}<span>{{ t.task_drop }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </details>
+</li>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Tasks.
+
+   What was promised, to oneself or in reply to an email. The list is sorted by
+   due date: what is burning is on top. A task from an email remembers it and leads
+   back; what is done goes down and stays out of the way until removed.
+   The same frame as contacts: header, list, a row opens into an
+   edit in place.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main main--mail">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.tasks_title }}</h1>
+        <span class="topbar__meta">{{ count_line }}</span>
+      </div>
+
+      <div class="topbar__tools">
+        {% call ui.menu("plus", t.task_new, t.task_new, "btn btn--primary", "right pad", "right") %}
+          <form class="form meetform" method="post" action="/tasks" data-live data-task-new>
+            <input type="hidden" name="back" value="{{ here }}">
+            {{ ui.field(t.task_title, "title", "", "text", t.task_title_sample, "", true, false, "off", true) }}
+            {{ ui.when(t.task_due, "due", "", t.when_none, t.when_done, t.when_clear) }}
+            <div class="form__foot"><button class="btn btn--primary" type="submit" name="action" value="add">{{ t.task_add }}</button></div>
+          </form>
+        {% endcall %}
+      </div>
+    </header>
+
+    <ol class="book book--tasks" data-book data-tasks>
+      {% for part in parts %}
+      <li class="day" data-tasks-part="{{ part.key }}">{{ part.label }} · {{ part.count }}</li>
+      {% for task in part.rows %}{{ task_row(task, t, here) }}{% endfor %}
+      {% endfor %}
+
+      {% if not any_open %}
+      <li class="book__wide">{{ ui.empty(t.tasks_empty, t.tasks_empty_hint, "check") }}</li>
+      {% endif %}
+
+      {# Done: collapsed until asked for. #}
+      {% if done %}
+      <li class="book__wide">
+        <details class="fold tasks__done" data-tasks-done{% if done_open %} open{% endif %}>
+          <summary class="fold__head">
+            {{ ui.icon("chevron-right") }}<span>{{ t.tasks_done }}</span><span class="count">{{ done | length }}</span>
+          </summary>
+          <div class="fold__body">
+            <ol class="book book--tasks book--inner">
+              {% for task in done %}{{ task_row(task, t, here) }}{% endfor %}
+            </ol>
+            <form method="post" action="/tasks" data-live>
+              <input type="hidden" name="back" value="{{ here }}">
+              <button class="btn btn--sm btn--outline" type="submit" name="action" value="clear">{{ ui.icon("trash") }}<span>{{ t.tasks_clear }}</span></button>
+            </form>
+          </div>
+        </details>
+      </li>
+      {% endif %}
+    </ol>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if revert %}
+  {% call ui.toast_act("/tasks/undo", revert.label, t.undo_action, t.toast_close, look.grace, revert.count, 0, "", "trash") %}
+    <input type="hidden" name="token" value="{{ revert.token }}">
+    <input type="hidden" name="back" value="{{ here }}">
+  {% endcall %}
+  {% endif %}
+
+  {% if undone == "1" %}{{ ui.toast(t.undo_done, t.toast_close, "undo") }}
+  {% elif undone == "0" %}{{ ui.toast(t.undo_expired, t.toast_close, "clock") }}{% endif %}
+
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

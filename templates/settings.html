@@ -1,0 +1,1615 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.settings }} — {{ t.app_name }}{% endblock %}
+
+{# A settings section: a heading, an explanation, the content. #}
+{% macro section(id, title, hint="") %}
+<section class="section" id="{{ id }}">
+  <header class="section__head">
+    <h2 class="section__title">{{ title }}</h2>
+    {% if hint %}<p class="section__hint">{{ hint }}</p>{% endif %}
+  </header>
+  <div class="section__body">
+    {{ caller() }}
+  </div>
+</section>
+{% endmacro %}
+
+
+{% block body %}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.settings }}</h1>
+      </div>
+    </header>
+
+    <div class="page page--split" data-spy>
+      {# The table of contents. There are many settings, and scrolling through them blindly is work; here
+         everything is visible at once, and so is where you are now. #}
+      <nav class="toc" aria-label="{{ t.settings }}">
+        <a class="toc__item" href="#mailboxes">{{ t.settings_boxes }}</a>
+        <a class="toc__item" href="#look">{{ t.look_title }}</a>
+        <a class="toc__item" href="#labels">{{ t.labels_title }}</a>
+        <a class="toc__item" href="#folders">{{ t.folders_own }}</a>
+        <a class="toc__item" href="#rules">{{ t.rules_title }}</a>
+        <a class="toc__item" href="#snippets">{{ t.snips_short }}</a>
+        <a class="toc__item" href="#assistant">{{ t.assist_title }}</a>
+        <a class="toc__item" href="#searches">{{ t.search_saved }}</a>
+        <a class="toc__item" href="#security">{{ t.security_title }}</a>
+        <a class="toc__item" href="#api">{{ t.api_title }}</a>
+        <a class="toc__item" href="#hooks">{{ t.hooks_title }}</a>
+        <a class="toc__item" href="#pgp">{{ t.pgp_short }}</a>
+        <a class="toc__item" href="#data">{{ t.data_title }}</a>
+        {% if is_admin %}
+        <a class="toc__item" href="#grants">{{ t.oauth_short }}</a>
+        <a class="toc__item" href="#backups">{{ t.backup_title }}</a>
+        <a class="toc__item" href="#people">{{ t.people_title }}</a>
+        {% endif %}
+      </nav>
+
+      <div class="page__body page__body--form">
+        {# ══ Certificate question ═══════════════════════════════════════
+           The server presented a self-signed certificate the person
+           has not accepted yet. The action (connecting a mailbox, a migration) is postponed and
+           waits for the answer; the password has gone nowhere until then. The fingerprint stands
+           in full: it is compared character by character, a shortened one has nothing to compare with. #}
+        {% if trust_ask %}
+        <section class="card" id="trust">
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">{{ ui.icon("shield") }}<span>{{ t.trust_ask_title }}</span></h2>
+          </header>
+          <p class="card__hint">{{ t.trust_ask_text }}</p>
+          <dl class="facts">
+            <dt>{{ t["trust_ask_" ~ trust_ask.what] }}</dt><dd>{{ trust_ask.whom }}</dd>
+            {% for cert in trust_ask.certs %}
+            <dt>{% for service in cert.services %}{{ t["trust_service_" ~ service] }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dt>
+            <dd class="stack gap-1">
+              <span class="mono">{{ cert.servers }}{% if cert.more %} {{ t.trust_more_servers | replace("{n}", cert.more) }}{% endif %}</span>
+              {{ ui.fingerprint(cert.print, t.trust_print) }}
+            </dd>
+            {% endfor %}
+          </dl>
+          {{ ui.notice(t.trust_ask_warn, "warn", "alert") }}
+          <form class="cluster gap-2" method="post" action="/settings/trust">
+            <input type="hidden" name="seen" value="{{ trust_ask.seen }}">
+            <button class="btn btn--primary" type="submit" name="action" value="accept">{{ t.trust_accept }}</button>
+            <button class="btn btn--outline" type="submit" name="action" value="drop">{{ t.trust_decline }}</button>
+          </form>
+        </section>
+        {% endif %}
+
+        {# ══ Mailboxes ══════════════════════════════════════════════════ #}
+        {% call section("mailboxes", t.settings_boxes, t.settings_boxes_hint) %}
+          {% if boxes %}
+          <ul class="stack gap-2">
+            {% for account in boxes %}
+            <li>
+              <details class="fold mbox tone-{{ account.tone }}" id="mbox-{{ account.id }}">
+                <summary class="fold__head mbox__head">
+                  {{ ui.icon("chevron-right") }}
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="mbox__name truncate">{{ account.label }}</span>
+                  {% if account.label != account.email %}<span class="muted truncate">{{ account.email }}</span>{% endif %}
+                  <span class="mbox__marks">
+                    {% if account.is_default and boxes | length > 1 %}{{ ui.badge(t.settings_default) }}{% endif %}
+                    {% if account.last_error %}{{ ui.badge(t.settings_error, "bad") }}{% endif %}
+                    {% if account.vacation.enabled %}{{ ui.badge(t.vacation_short, "warn") }}{% endif %}
+                    {% if account.warmup.enabled %}{{ ui.badge(t.warmup_on ~ " " ~ account.warmup.today ~ "/" ~ account.warmup.daily_target) }}{% endif %}
+                    <span class="count">{{ account.messages_line }}</span>
+                  </span>
+                </summary>
+
+                <div class="fold__body stack gap-4">
+                  {% if account.last_error %}{{ ui.notice(account.last_error, "bad", "alert") }}{% endif %}
+
+                  {# The name, servers, quota. #}
+                  <form class="form" method="post" action="/settings/account/edit">
+                    <input type="hidden" name="id" value="{{ account.id }}">
+                    <input type="hidden" name="action" value="rename">
+                    <div class="form__row">
+                      {{ ui.field(t.settings_label, "label", account.label) }}
+                      <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+                    </div>
+                  </form>
+
+                  {# The main mailbox: a new email starts from it when no
+                     other is open. #}
+                  {% if not account.is_default %}
+                  <form method="post" action="/settings/account/edit">
+                    <input type="hidden" name="id" value="{{ account.id }}">
+                    <input type="hidden" name="action" value="default">
+                    <button class="btn btn--outline btn--sm" type="submit">{{ ui.icon("check") }}<span>{{ t.settings_make_default }}</span></button>
+                  </form>
+                  {% endif %}
+
+                  <dl class="facts">
+                    <dt>{{ t.settings_email }}</dt><dd>{{ account.email }}</dd>
+                    <dt>IMAP</dt><dd class="mono">{{ account.imap }}</dd>
+                    <dt>SMTP</dt><dd class="mono">{{ account.smtp }}</dd>
+                    {% if account.quota %}
+                    <dt>{{ t.quota_title }}</dt>
+                    <dd class="stack gap-1">
+                      <span{% if account.quota.tight %} class="mbox__tight"{% endif %}>{{ account.quota.used }} / {{ account.quota.total }} · {{ account.quota.percent }}%</span>
+                      <progress class="meter" value="{{ account.quota.percent }}" max="100"></progress>
+                    </dd>
+                    {% endif %}
+                  </dl>
+
+                  <div class="folds">
+                  {# The signature. Each address has its own: one goes from the work address,
+                     another from the personal one. #}
+                  <details class="fold">
+                    <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.signature_title }}</span></summary>
+                    <form class="fold__body form" method="post" action="/settings/account/edit">
+                      <input type="hidden" name="id" value="{{ account.id }}">
+                      <input type="hidden" name="action" value="signature">
+                      {{ ui.area("", "signature", account.signature, 4, t.signature_hint, "", false, 'aria-label="' ~ t.signature_title ~ '"') }}
+                      <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+                    </form>
+                  </details>
+
+                  {# Domain records: SPF, DKIM, DMARC. The first thing to look at
+                     before sending outside: a domain without them goes to spam
+                     almost certainly, and warm-up will not fix that. #}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.dns_title }}</span>
+                      {% if not account.dns.known %}{{ ui.badge(t.dns_checking) }}
+                      {% elif account.dns.ready %}{{ ui.badge(t.dns_ok, "ok") }}
+                      {% else %}{{ ui.badge(t.dns_missing ~ ": " ~ (account.dns.missing | join(", ")), "bad") }}{% endif %}
+                      {% if account.dns.weak_dmarc %}{{ ui.badge("DMARC p=none", "warn") }}{% endif %}
+                    </summary>
+                    <div class="fold__body stack gap-3">
+                      {% if account.dns.known %}
+                      <dl class="facts">
+                        <dt>MX</dt><dd>{{ account.dns.mx if account.dns.mx else t.dns_absent }}</dd>
+                        <dt>SPF</dt><dd class="mono">{{ account.dns.spf if account.dns.spf else t.dns_absent }}</dd>
+                        <dt>DKIM</dt><dd class="mono">{{ account.dns.dkim if account.dns.dkim else t.dns_absent }}</dd>
+                        <dt>DMARC</dt><dd class="mono">{{ account.dns.dmarc if account.dns.dmarc else t.dns_absent }}</dd>
+                      </dl>
+                      {% endif %}
+                      <p class="section__hint">{{ t.dns_hint }}</p>
+                    </div>
+                  </details>
+
+                  {# The server certificate: how the client makes sure it is talking
+                     to exactly that server. A self-signed one is accepted by the person and
+                     pinned; if it was changed on the server, the mailbox stops until
+                     the person looks at the new one. #}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.trust_title }}</span>
+                      {% if account.imap_cert.print or account.smtp_cert.print %}{{ ui.badge(t.trust_pinned_short) }}{% endif %}
+                    </summary>
+                    <div class="fold__body stack gap-3">
+                      <dl class="facts">
+                        <dt>{{ t.trust_cert_imap }}</dt>
+                        <dd class="stack gap-1">
+                          <span>{{ account.imap_cert.state }}</span>
+                          {% if account.imap_cert.print %}{{ ui.fingerprint(account.imap_cert.print, t.trust_print) }}{% endif %}
+                        </dd>
+                        <dt>{{ t.trust_cert_smtp }}</dt>
+                        <dd class="stack gap-1">
+                          <span>{{ account.smtp_cert.state }}</span>
+                          {% if account.smtp_cert.print %}{{ ui.fingerprint(account.smtp_cert.print, t.trust_print) }}{% endif %}
+                        </dd>
+                      </dl>
+                      <p class="section__hint">{{ t.trust_recheck_hint }}</p>
+                      <form method="post" action="/settings/account/edit">
+                        <input type="hidden" name="id" value="{{ account.id }}">
+                        <input type="hidden" name="action" value="recheck">
+                        <button class="btn btn--outline" type="submit">{{ ui.icon("shield") }}<span>{{ t.trust_recheck }}</span></button>
+                      </form>
+                    </div>
+                  </details>
+
+                  {# An auto-reply for the time away. Both ends of the period are mandatory:
+                     people almost always forget to turn the auto-responder off,
+                     and it answers "I am on vacation" for half a year after the vacation. #}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.vacation_title }}</span>
+                      {% if account.vacation.enabled %}{{ ui.badge(t.vacation_on, "warn") }}{% endif %}
+                    </summary>
+                    <form class="fold__body form" method="post" action="/settings/vacation">
+                      <input type="hidden" name="account_id" value="{{ account.id }}">
+                      {{ ui.switch("enabled", "1", t.vacation_enable, account.vacation.enabled) }}
+                      <div class="form__row">
+                        {{ ui.when(t.vacation_from, "starts_at", account.vacation.starts_at, t.when_none, t.when_done, t.when_clear) }}
+                        {{ ui.when(t.vacation_to, "ends_at", account.vacation.ends_at, t.when_none, t.when_done, t.when_clear) }}
+                      </div>
+                      {{ ui.field(t.compose_subject, "subject", account.vacation.subject, "text", t.vacation_subject_hint) }}
+                      {{ ui.area(t.vacation_text, "body", account.vacation.body, 4, t.vacation_body_hint, t.vacation_note) }}
+                      <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+                    </form>
+                  </details>
+
+                  {# Aliases: from one mailbox one can write from several
+                     addresses. #}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.alias_title }}</span>
+                      {% if account.aliases %}<span class="count">{{ account.aliases | length }}</span>{% endif %}
+                    </summary>
+                    <div class="fold__body stack gap-3">
+                      {% if account.aliases %}
+                      <div class="table table--pairs">
+                        {% for alias in account.aliases %}
+                        <div class="table__row">
+                          <span class="table__cell table__cell--main">{{ alias.email }}</span>
+                          <span class="table__cell table__cell--meta">{{ alias.name }}</span>
+                          <span class="table__cell table__cell--acts">
+                            <form method="post" action="/settings/alias">
+                              <input type="hidden" name="action" value="delete">
+                              <input type="hidden" name="id" value="{{ alias.id }}">
+                              <input type="hidden" name="account_id" value="{{ account.id }}">
+                              {{ ui.icon_button("trash", t.access_revoke, "", "btn--sm btn--danger", "right") }}
+                            </form>
+                          </span>
+                        </div>
+                        {% endfor %}
+                      </div>
+                      {% endif %}
+                      <form class="form" method="post" action="/settings/alias">
+                        <input type="hidden" name="action" value="add">
+                        <input type="hidden" name="account_id" value="{{ account.id }}">
+                        <div class="form__row">
+                          {{ ui.field(t.settings_email, "email", "", "email", "sales@fornax.org", "", true) }}
+                          {{ ui.field(t.alias_name_hint, "name", "") }}
+                          <button class="btn btn--outline" type="submit">{{ t.alias_add }}</button>
+                        </div>
+                      </form>
+                    </div>
+                  </details>
+
+                  {# Warm-up. The point is not the emails but what is done with them
+                     on the other side: they are read, answered, taken out of spam. #}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.warmup_title }}</span>
+                      {% if account.warmup.enabled %}{{ ui.badge(t.warmup_on ~ " " ~ account.warmup.today ~ "/" ~ account.warmup.daily_target, "ok") }}{% endif %}
+                      {% if account.warmup.spam %}{{ ui.badge(t.warmup_spam ~ " " ~ account.warmup.spam_rate ~ "%", "bad") }}{% endif %}
+                    </summary>
+                    <form class="fold__body form" method="post" action="/settings/warmup">
+                      <input type="hidden" name="account_id" value="{{ account.id }}">
+                      {{ ui.switch("enabled", "1", t.warmup_enable, account.warmup.enabled) }}
+                      <div class="form__row">
+                        {{ ui.field(t.warmup_target, "daily_target", account.warmup.daily_target, "number", "", "", false, true, "off", false, "", 'min="4" max="60"') }}
+                      </div>
+                      <p class="section__hint">{{ t.warmup_note }}</p>
+                      {% if account.warmup.sent %}
+                      <p class="section__hint">
+                        {{ t.warmup_stats }}: {{ account.warmup.sent }} · {{ t.warmup_handled }}: {{ account.warmup.handled }} ·
+                        {{ t.warmup_from_spam }}: {{ account.warmup.spam }} · {{ t.warmup_replied }}: {{ account.warmup.replied }}
+                      </p>
+                      {% endif %}
+                      <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+                    </form>
+                  </details>
+
+                  {# Mailbox access. The list is short and lives right here:
+                     looking for it on a separate screen would have to be done for each
+                     mailbox. #}
+                  {% if is_admin or account.people | length > 1 %}
+                  <details class="fold">
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.access_title }}</span>
+                      <span class="count">{{ account.people | length }}</span>
+                    </summary>
+                    <div class="fold__body stack gap-3">
+                      {# What each level gives, and where shared work
+                         starts: without these words there is nowhere to learn about
+                         "Assigned to me". #}
+                      <p class="section__hint">{{ t.access_team_hint }}</p>
+                      <div class="table table--access table--stack">
+                        {% for person in account.people %}
+                        <div class="table__row">
+                          <span class="table__cell table__cell--main">{{ person.login }}</span>
+                          {% if person.owner %}
+                          <span class="table__cell">{{ ui.badge(t.access_owner) }}</span>
+                          <span class="table__cell table__cell--acts"></span>
+                          {% else %}
+                          <form class="table__cell table__cell--acts cluster gap-2" method="post" action="/settings/access">
+                            <input type="hidden" name="account_id" value="{{ account.id }}">
+                            <input type="hidden" name="user_id" value="{{ person.id }}">
+                            {{ ui.pick("level", [
+                                 {"value": "read",   "label": t.access_read},
+                                 {"value": "work",   "label": t.access_work},
+                                 {"value": "manage", "label": t.access_manage}
+                               ], person.level) }}
+                            <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+                          </form>
+                          <form class="table__cell table__cell--acts" method="post" action="/settings/access">
+                            <input type="hidden" name="account_id" value="{{ account.id }}">
+                            <input type="hidden" name="user_id" value="{{ person.id }}">
+                            <input type="hidden" name="action" value="revoke">
+                            {{ ui.icon_button("trash", t.access_revoke, "", "btn--sm btn--danger", "right") }}
+                          </form>
+                          {% endif %}
+                        </div>
+                        {% endfor %}
+                      </div>
+
+                      {% if account.outsiders %}
+                      <form class="form" method="post" action="/settings/access">
+                        <input type="hidden" name="account_id" value="{{ account.id }}">
+                        <div class="form__row">
+                          {# Only those without access yet: there is nothing to grant
+                             to the owner or to someone already allowed. #}
+                          {{ ui.pick_person("user_id", account.outsiders) }}
+                          {{ ui.pick("level", [
+                               {"value": "work",   "label": t.access_work},
+                               {"value": "read",   "label": t.access_read},
+                               {"value": "manage", "label": t.access_manage}
+                             ], "work") }}
+                          <button class="btn btn--outline" type="submit">{{ t.access_grant }}</button>
+                        </div>
+                      </form>
+                      {% endif %}
+                    </div>
+                  </details>
+                  {% endif %}
+
+                  {% if account.grant %}
+                  {# The mailbox signs in by a service's permission: there is no password here,
+                     nothing to change. If the permission was revoked, sign in again. #}
+                  <details class="fold" data-grant="{{ account.grant }}"{% if account.grant_revoked %} open{% endif %}>
+                    <summary class="fold__head">
+                      {{ ui.icon("chevron-right") }}<span>{{ t.oauth_signed | replace("{name}", account.grant_name) }}</span>
+                      {% if account.grant_revoked %}{{ ui.badge(t.oauth_needed, "warn") }}{% endif %}
+                    </summary>
+                    <div class="fold__body stack gap-3">
+                      {% if account.grant_revoked %}{{ ui.notice(t.oauth_revoked, "warn", "alert") }}{% endif %}
+                      <p class="section__hint">{{ t.oauth_signed_hint }}</p>
+                      <div>
+                        <a class="btn btn--sm {{ 'btn--primary' if account.grant_revoked else 'btn--outline' }}"
+                           href="/oauth/start?provider={{ account.grant }}&amp;account={{ account.id }}" data-reload>
+                          {{ ui.icon("key") }}<span>{{ t.oauth_again }}</span>
+                        </a>
+                      </div>
+                    </div>
+                  </details>
+                  {% else %}
+                  {# The password was changed on the mail server: it is updated here
+                     without disconnecting the mailbox: the signature, aliases and access stay. #}
+                  <details class="fold">
+                    <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.settings_new_password }}</span></summary>
+                    <form class="fold__body form" method="post" action="/settings/account/edit">
+                      <input type="hidden" name="id" value="{{ account.id }}">
+                      <input type="hidden" name="action" value="password">
+                      <div class="form__row">
+                        {{ ui.field(t.settings_password, "password", "", "password", "", t.settings_new_password_hint, true, false, "new-password") }}
+                      </div>
+                      <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.settings_update_password }}</button></div>
+                    </form>
+                  </details>
+                  {% endif %}
+                  </div>
+
+                  <form method="post" action="/settings/account/edit"
+                        data-confirm="{{ t.settings_delete_confirm }}" data-confirm-yes="{{ t.settings_delete }}">
+                    <input type="hidden" name="id" value="{{ account.id }}">
+                    <input type="hidden" name="action" value="delete">
+                    <button class="btn btn--danger btn--sm" type="submit">{{ ui.icon("trash") }}<span>{{ t.settings_delete }}</span></button>
+                  </form>
+                </div>
+              </details>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          {{ ui.empty(t.settings_empty, t.settings_empty_hint, "inbox", true) }}
+          {% endif %}
+
+          {# Connecting. An address and a password is all. The server, port and encryption
+             method the client finds out itself and checks with a live connection:
+             people usually do not know these fields, and asking for them means
+             shifting a machine's work onto the person. #}
+          <div class="stack gap-3">
+            <h3 class="section__sub">{{ t.settings_add }}</h3>
+            <p class="section__hint">{{ t.settings_add_hint }}</p>
+            {# Gmail and Microsoft 365 do not let in by password: one signs in at
+               the service itself, and we get a permission. The buttons are there
+               when sign-in through the service is set up. #}
+            {% if grants.any %}
+            <div class="cluster gap-2" data-grant-connect>
+              {% for service in grants.services %}{% if service.ready %}
+              <a class="btn btn--outline" href="/oauth/start?provider={{ service.id }}" data-reload>
+                {{ ui.icon("key") }}<span>{{ t.oauth_connect | replace("{name}", service.name) }}</span>
+              </a>
+              {% endif %}{% endfor %}
+            </div>
+            <p class="section__hint">{{ t.oauth_connect_hint }}</p>
+            {% endif %}
+            <form class="form" method="post" action="/settings/account">
+              <div class="form__row">
+                {{ ui.field(t.settings_email, "email", "", "email", "jane@example.com", "", true) }}
+                {{ ui.field(t.settings_password, "password", "", "password", "", "", true, false, "new-password") }}
+              </div>
+              <details class="fold">
+                <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.settings_manual }}</span></summary>
+                <div class="fold__body form__row">
+                  {{ ui.field("IMAP", "imap_host", "", "text", "mail.fornax.org") }}
+                  {{ ui.field(t.settings_port, "imap_port", "", "text", "993", "", false, true) }}
+                  {{ ui.field("SMTP", "smtp_host", "", "text", "mail.fornax.org") }}
+                  {{ ui.field(t.settings_port, "smtp_port", "", "text", "465", "", false, true) }}
+                </div>
+              </details>
+              <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.settings_connect }}</button></div>
+            </form>
+
+            {# Forty-five domains through the form one by one is forty-five
+               rounds. As a list they connect at once. #}
+            <details class="fold">
+              <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.settings_bulk }}</span></summary>
+              <form class="fold__body form" method="post" action="/settings/accounts">
+                {{ ui.area("", "list", "", 6, "jane@example.com " ~ t.settings_password | lower ~ "\ninfo@example.org " ~ t.settings_password | lower, t.settings_bulk_hint, true, 'aria-label="' ~ t.settings_bulk ~ '"') }}
+                <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.settings_connect_all }}</button></div>
+              </form>
+            </details>
+          </div>
+        {% endcall %}
+
+        {# ══ Interface ══════════════════════════════════════════════════ #}
+        {% call section("look", t.look_title, t.look_hint) %}
+          <div class="options">
+            <span class="options__name">{{ t.theme }}</span>
+            <div class="seg" data-look="theme">
+              <button class="seg__item" type="button" data-value="auto">{{ t.theme_auto }}</button>
+              <button class="seg__item" type="button" data-value="dark">{{ t.theme_dark }}</button>
+              <button class="seg__item" type="button" data-value="light">{{ t.theme_light }}</button>
+            </div>
+
+            <span class="options__name">{{ t.density }}</span>
+            <div class="seg" data-look="density">
+              <button class="seg__item" type="button" data-value="compact">{{ t.density_compact }}</button>
+              <button class="seg__item" type="button" data-value="cozy">{{ t.density_cozy }}</button>
+              <button class="seg__item" type="button" data-value="roomy">{{ t.density_roomy }}</button>
+            </div>
+
+            {# Going through mail in a row: filed an email away, and you are reading
+               the next one right away, without returning to the list. Off by default:
+               an email opened by itself is marked read. #}
+            <span class="options__name">{{ t.after_title }}</span>
+            <div class="seg" data-look="after">
+              <button class="seg__item" type="button" data-value="list">{{ t.after_list }}</button>
+              <button class="seg__item" type="button" data-value="next">{{ t.after_next }}</button>
+            </div>
+
+            {# Inbox tabs, as in Gmail: emails from people separate from
+               newsletters and notifications. Whoever prefers one list
+               turns it off. #}
+            <span class="options__name">{{ t.kinds_title }}</span>
+            <div class="stack gap-2">
+              <div class="cluster">
+                <div class="seg" data-look="tabs">
+                  <button class="seg__item" type="button" data-value="on">{{ t.tabs_on }}</button>
+                  <button class="seg__item" type="button" data-value="off">{{ t.tabs_off }}</button>
+                </div>
+              </div>
+              <span class="field__hint">{{ t.tabs_hint }}</span>
+            </div>
+
+            {# Swipes on an email row on a phone: swipe right or
+               left, and the email is filed away. What exactly each swipe does
+               is up to the person; "nothing" turns it off. #}
+            <span class="options__name">{{ t.swipe_right }}</span>
+            {{ ui.pick_look("swiperight", [
+                 {"value": "archive", "label": t.bulk_archive},
+                 {"value": "trash", "label": t.bulk_trash},
+                 {"value": "read", "label": t.swipe_read},
+                 {"value": "flag", "label": t.bulk_flag},
+                 {"value": "snooze", "label": t.swipe_snooze},
+                 {"value": "none", "label": t.swipe_none}
+               ], look.swiperight) }}
+
+            <span class="options__name">{{ t.swipe_left }}</span>
+            {{ ui.pick_look("swipeleft", [
+                 {"value": "archive", "label": t.bulk_archive},
+                 {"value": "trash", "label": t.bulk_trash},
+                 {"value": "read", "label": t.swipe_read},
+                 {"value": "flag", "label": t.bulk_flag},
+                 {"value": "snooze", "label": t.swipe_snooze},
+                 {"value": "none", "label": t.swipe_none}
+               ], look.swipeleft) }}
+
+            {# Pop-up messages: an action's result and "undo". Where they
+               stand is up to the person: one has an email lying at the bottom right,
+               another cannot reach there with their eyes. We show the place rather than
+               name it: it is the screen in miniature. The choice is visible right away
+               in practice: the script shows a test line at once. #}
+            <span class="options__name">{{ t.toast_title }}</span>
+            <div class="stack gap-2">
+              <div class="cluster gap-3">
+                <div class="spot" role="group" aria-label="{{ t.toast_title }}" data-look="corner" data-demo>
+                  {% for place, name in [("top-left", t.corner_top_left), ("top", t.corner_top), ("top-right", t.corner_top_right),
+                                         ("bottom-left", t.corner_bottom_left), ("bottom", t.corner_bottom), ("bottom-right", t.corner_bottom_right)] %}
+                  <button class="spot__cell spot__cell--{{ place }}{% if look.corner == place %} is-on{% endif %}" type="button"
+                          data-value="{{ place }}" aria-label="{{ name }}"></button>
+                  {% endfor %}
+                </div>
+                {# The chosen place in words: the script takes it from the button label. #}
+                <span class="muted" data-look-label="corner">{% for place, name in [("top-left", t.corner_top_left), ("top", t.corner_top), ("top-right", t.corner_top_right), ("bottom-left", t.corner_bottom_left), ("bottom", t.corner_bottom), ("bottom-right", t.corner_bottom_right)] %}{% if look.corner == place %}{{ name }}{% endif %}{% endfor %}</span>
+              </div>
+              <span class="field__hint">{{ t.toast_hint }}</span>
+            </div>
+
+            <span class="options__name">{{ t.plate_title }}</span>
+            <div class="seg" data-look="plate" data-demo>
+              <button class="seg__item" type="button" data-value="bold">{{ t.plate_bold }}</button>
+              <button class="seg__item" type="button" data-value="quiet">{{ t.plate_quiet }}</button>
+            </div>
+
+            {# The undo time is one for everything: "undo" hangs that long after
+               a deletion, and an email waits that long in the queue before sending. #}
+            <span class="options__name">{{ t.grace_title }}</span>
+            <div class="stack gap-2">
+              {# The wrapper keeps the switch at its own width: in a column it
+                 would stretch across the whole row. #}
+              <div class="cluster">
+                <div class="seg" data-look="grace" data-demo>
+                  {% for seconds in ["5", "10", "20", "30"] %}
+                  <button class="seg__item" type="button" data-value="{{ seconds }}">{{ seconds }} {{ t.sec_short }}</button>
+                  {% endfor %}
+                </div>
+              </div>
+              <span class="field__hint">{{ t.grace_hint }}</span>
+            </div>
+
+            <span class="options__name">{{ t.language }}</span>
+            {{ ui.locale_switch(locales, locale) }}
+
+            <span class="options__name">{{ t.notify_ask }}</span>
+            <div class="cluster gap-3">
+              <button class="btn btn--outline" type="button" data-notify-ask>{{ t.notify_allow }}</button>
+              <span class="muted" data-notify-state></span>
+            </div>
+
+            {# What to wake for: as in Gmail, by default only emails from
+               people. It is stored on the server, not in the browser: notifications
+               to the phone are sent by the server, and there is no browser then. #}
+            <span class="options__name">{{ t.notify_what }}</span>
+            <div class="stack gap-2">
+              <form class="cluster" method="post" action="/settings/notify" data-live>
+                <div class="seg" data-notify-what>
+                  <button class="seg__item{% if not notify_all %} is-on{% endif %}" type="submit" name="all" value="0"
+                          aria-pressed="{{ 'false' if notify_all else 'true' }}">{{ t.notify_people }}</button>
+                  <button class="seg__item{% if notify_all %} is-on{% endif %}" type="submit" name="all" value="1"
+                          aria-pressed="{{ 'true' if notify_all else 'false' }}">{{ t.notify_everything }}</button>
+                </div>
+              </form>
+              <span class="field__hint">{{ t.notify_what_hint }}</span>
+            </div>
+
+            {# Bounces, complaints and DMARC reports are processed by the client itself, and
+               there is nothing left in them for the person to read. A bounce of an ordinary email
+               does not count here: the client does not "recognise" it. #}
+            <span class="options__name">{{ t.tidy_title }}</span>
+            <div class="stack gap-2">
+              <form class="cluster" method="post" action="/settings/tidy" data-live>
+                <div class="seg" data-tidy-service>
+                  <button class="seg__item{% if tidy_service %} is-on{% endif %}" type="submit" name="on" value="1"
+                          aria-pressed="{{ 'true' if tidy_service else 'false' }}">{{ t.tidy_on }}</button>
+                  <button class="seg__item{% if not tidy_service %} is-on{% endif %}" type="submit" name="on" value="0"
+                          aria-pressed="{{ 'false' if tidy_service else 'true' }}">{{ t.tidy_off }}</button>
+                </div>
+              </form>
+              <span class="field__hint">{{ t.tidy_hint }}</span>
+            </div>
+
+            <span class="options__name">{{ t.avatar_title }}</span>
+            <form class="cluster gap-3" method="post" action="/settings/avatar" enctype="multipart/form-data">
+              {{ ui.avatar(shell.user_initial, shell.user_tone, ("/avatar/" ~ shell.avatar) if shell.avatar else "", "lg") }}
+              {{ ui.file_pick("photo", t.avatar_choose, "image/*") }}
+              <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+            </form>
+          </div>
+        {% endcall %}
+
+        {# ══ Labels ═════════════════════════════════════════════════════
+           A label is not a folder: an email stays where it lay and can carry
+           any number of labels at once. On the server a label lives as an IMAP flag,
+           so it survives moving the email and is visible to other programs. #}
+        {% call section("labels", t.labels_title, t.labels_hint) %}
+          {% if labels %}
+          <div class="table table--edit">
+            {% for label in labels %}
+            <div class="table__row tone-{{ label.tone }}">
+              <span class="dot" aria-hidden="true"></span>
+              <form class="table__cell cluster gap-2" method="post" action="/settings/label">
+                <input type="hidden" name="action" value="rename">
+                <input type="hidden" name="id" value="{{ label.id }}">
+                <input class="input" type="text" name="name" value="{{ label.name }}" aria-label="{{ t.labels_name }}" required>
+                <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              </form>
+              <form class="table__cell table__cell--acts" method="post" action="/settings/label"
+                    data-confirm="{{ t.labels_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ label.id }}">
+                {{ ui.icon_button("trash", t.action_delete, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <form class="form" method="post" action="/settings/label">
+            <input type="hidden" name="action" value="create">
+            <div class="form__row">
+              {{ ui.field(t.labels_new, "name", "", "text", "", "", true) }}
+              <button class="btn btn--outline" type="submit">{{ t.labels_add }}</button>
+            </div>
+          </form>
+        {% endcall %}
+
+        {# ══ Folders ════════════════════════════════════════════════════
+           A folder lives on the server, not with us: one created here is seen by
+           other mail programs too. That is what distinguishes it from a label. #}
+        {% call section("folders", t.folders_own, t.folders_hint) %}
+          {% if shell.folders %}
+          <div class="table table--edit">
+            {% for f in shell.folders %}
+            <div class="table__row">
+              {{ ui.icon("folder") }}
+              <form class="table__cell cluster gap-2" method="post" action="/folders">
+                <input type="hidden" name="action" value="rename">
+                <input type="hidden" name="id" value="{{ f.id }}">
+                <input class="input" type="text" name="name" value="{{ f.name }}" aria-label="{{ t.folders_name }}" required>
+                <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              </form>
+              <form class="table__cell table__cell--acts" method="post" action="/folders"
+                    data-confirm="{{ t.folders_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ f.id }}">
+                {{ ui.icon_button("trash", t.action_delete, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if boxes %}
+          <form class="form" method="post" action="/folders">
+            <input type="hidden" name="action" value="create">
+            <div class="form__row">
+              <div class="field">
+                <span class="field__label">{{ t.letter_box }}</span>
+                {{ ui.pick_box("account_id", shell.accounts, 0) }}
+              </div>
+              {{ ui.field(t.folders_name, "name", "", "text", "", "", true) }}
+              <button class="btn btn--outline" type="submit">{{ t.folders_add }}</button>
+            </div>
+          </form>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Rules ══════════════════════════════════════════════════════ #}
+        {% call section("rules", t.rules_title, t.rules_hint) %}
+          {% if rules %}
+          <div class="table table--rules table--stack">
+            {% for rule in rules %}
+            <div class="table__row{% if not rule.enabled %} is-off{% endif %}">
+              <span class="table__cell rules__cond">
+                {% for c in rule.conditions %}
+                {%- if not loop.first %} <em>{{ t.rules_join_all if rule.match_all else t.rules_join_any }}</em> {% endif -%}
+                {{ t["rules_field_" ~ c.field] | lower }} {{ t["rules_" ~ c.op] }} «{{ c.value }}»
+                {%- endfor %}
+              </span>
+              <span class="table__cell cluster gap-1">
+                {{ ui.icon("arrow-right", "icon--sm") }}
+                {% if rule.act_read %}{{ ui.badge(t.bulk_read) }}{% endif %}
+                {% if rule.act_flag %}{{ ui.badge(t.bulk_flag) }}{% endif %}
+                {% if rule.act_label %}{% for label in labels %}{% if label.id == rule.act_label %}{{ ui.chip(label) }}{% endif %}{% endfor %}{% endif %}
+                {% if rule.act_move %}{{ ui.badge(t["folder_" ~ rule.act_move]) }}{% endif %}
+                {% if rule.act_forward %}{{ ui.badge(t.rule_does_forward ~ " " ~ rule.act_forward) }}{% endif %}
+                {% if rule.act_reply %}{% for option in rule_replies %}{% if option.value == rule.act_reply | string %}{{ ui.badge(t.rule_does_reply ~ " «" ~ option.label ~ "»") }}{% endif %}{% endfor %}{% endif %}
+              </span>
+              <span class="table__cell table__cell--acts">
+                {# A rule is created after looking at the mail in the inbox, and
+                   people expect it to sort that mail too. Without a question: the result can
+                   be undone. Forwarding and replying are not applied to old emails:
+                   such a rule has no button. #}
+                {% if rule.files_mail and rule.enabled %}
+                <form method="post" action="/settings/rule">
+                  <input type="hidden" name="action" value="apply">
+                  <input type="hidden" name="id" value="{{ rule.id }}">
+                  {{ ui.icon_button("check-all", t.rule_apply, "", "btn--sm", "right") }}
+                </form>
+                {% endif %}
+                <form method="post" action="/settings/rule">
+                  <input type="hidden" name="action" value="toggle">
+                  <input type="hidden" name="id" value="{{ rule.id }}">
+                  <button class="btn btn--sm" type="submit">{{ t.rules_off if rule.enabled else t.rules_on }}</button>
+                </form>
+                {{ ui.icon_link("/settings?rule=" ~ rule.id ~ "#rule-form", "pen", t.rules_edit, "btn--sm" ~ (" is-on" if rule_form.id == rule.id else ""), "right") }}
+                <form method="post" action="/settings/rule"
+                      data-confirm="{{ t.rules_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="id" value="{{ rule.id }}">
+                  {{ ui.icon_button("trash", t.action_delete, "", "btn--sm btn--danger", "right") }}
+                </form>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {# One form both for a new rule and for an edit: the fields are the same, and
+             the server fills them: empty, with an existing rule, or with
+             the sender of the email the person came from. #}
+          <details class="fold" id="rule-form"{% if not rules or rule_form.open %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.rules_edit if rule_form.id else t.rules_add }}</span></summary>
+            <form class="fold__body form form--wide" method="post" action="/settings/rule">
+              <input type="hidden" name="action" value="{{ 'update' if rule_form.id else 'create' }}">
+              {% if rule_form.id %}<input type="hidden" name="id" value="{{ rule_form.id }}">{% endif %}
+
+              {# There are several conditions: "from Ivanov AND invoice in the subject" is an ordinary
+                 task. Empty rows are simply not saved. #}
+              <div class="rulegrid">
+                <span class="field__label">{{ t.rules_when }}</span>
+                <span class="field__label">{{ t.rules_how }}</span>
+                <span class="field__label">{{ t.rules_value }}</span>
+                {% for slot in rule_form.slots %}
+                {{ ui.pick("field", [
+                     {"value": "from",       "label": t.rules_field_from},
+                     {"value": "to",         "label": t.rules_field_to},
+                     {"value": "subject",    "label": t.rules_field_subject},
+                     {"value": "body",       "label": t.rules_field_body},
+                     {"value": "attachment", "label": t.rules_field_attachment}
+                   ], slot.field) }}
+                {{ ui.pick("op", [
+                     {"value": "contains",     "label": t.rules_contains},
+                     {"value": "equals",       "label": t.rules_equals},
+                     {"value": "starts",       "label": t.rules_starts},
+                     {"value": "ends",         "label": t.rules_ends},
+                     {"value": "not_contains", "label": t.rules_not_contains}
+                   ], slot.op) }}
+                <input class="input" type="text" name="value" value="{{ slot.value }}" autocomplete="off"
+                       aria-label="{{ t.rules_value }}" placeholder="{{ 'bank@' if loop.first else '' }}">
+                {% endfor %}
+              </div>
+
+              <div class="form__row">
+                <div class="field">
+                  <span class="field__label">{{ t.rules_match }}</span>
+                  {{ ui.pick("match_all", [
+                       {"value": "all", "label": t.rules_match_all},
+                       {"value": "any", "label": t.rules_match_any}
+                     ], "all" if rule_form.match_all else "any") }}
+                </div>
+                <div class="field">
+                  <span class="field__label">{{ t.label_put }}</span>
+                  {{ ui.pick_label("act_label", labels, t.rules_no_label, rule_form.act_label) }}
+                </div>
+                <div class="field">
+                  <span class="field__label">{{ t.rules_move }}</span>
+                  {{ ui.pick("act_move", [
+                       {"value": "",        "label": t.rules_no_move},
+                       {"value": "archive", "label": t.folder_archive},
+                       {"value": "junk",    "label": t.folder_junk},
+                       {"value": "trash",   "label": t.folder_trash}
+                     ], rule_form.act_move) }}
+                </div>
+              </div>
+
+              {# Forward and reply, as in Gmail. Forwarding is in the name of
+                 one's own mailbox; replying is with a template and no more than once a day
+                 to one address, and newsletters and robots are not replied to at all. #}
+              <div class="form__row">
+                {{ ui.field(t.rule_forward, "act_forward", rule_form.act_forward, "email", "buh@example.com") }}
+                <div class="field">
+                  <span class="field__label">{{ t.rule_reply }}</span>
+                  {# The panel goes from the right edge: template names are long, and
+                     the field stands second in the row, at the form's edge. #}
+                  {{ ui.pick("act_reply", rule_replies, (rule_form.act_reply | string) if rule_form.act_reply else "", "", false, "right") }}
+                </div>
+              </div>
+
+              <div class="cluster gap-6">
+                {{ ui.check("act_read", "1", t.rules_act_read, rule_form.act_read) }}
+                {{ ui.check("act_flag", "1", t.rules_act_flag, rule_form.act_flag) }}
+              </div>
+
+              <div class="form__foot">
+                <button class="btn btn--primary" type="submit">{{ t.settings_save if rule_form.id else t.rules_add }}</button>
+                {# Changed one's mind about editing: the same form is empty again. #}
+                {% if rule_form.open %}<a class="btn" href="/settings#rules">{{ t.dialog_cancel }}</a>{% endif %}
+              </div>
+            </form>
+          </details>
+        {% endcall %}
+
+        {# ══ Templates ══════════════════════════════════════════════════
+           Half of business correspondence is the same five paragraphs. Here they are
+           edited; they are more often created right from an email, with a button in the editor. #}
+        {% call section("snippets", t.snips_title, t.snips_hint) %}
+          {% for s in snippets %}
+          <details class="fold">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span class="truncate">{{ s.title }}</span>
+              <span class="count">{{ t.snips_uses }} {{ s.uses }}</span>
+            </summary>
+            <div class="fold__body stack gap-3">
+              <form class="form" method="post" action="/snippets">
+                <input type="hidden" name="action" value="edit">
+                <input type="hidden" name="id" value="{{ s.id }}">
+                {{ ui.field(t.snips_name, "title", s.title) }}
+                {{ ui.area(t.snips_body, "body", s.body, 4) }}
+                <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.settings_save }}</button></div>
+              </form>
+              <form method="post" action="/snippets" data-confirm="{{ t.snips_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ s.id }}">
+                <button class="btn btn--danger btn--sm" type="submit">{{ ui.icon("trash") }}<span>{{ t.action_delete }}</span></button>
+              </form>
+            </div>
+          </details>
+          {% endfor %}
+
+          <details class="fold"{% if not snippets %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.snips_new }}</span></summary>
+            <form class="fold__body form" method="post" action="/snippets">
+              <input type="hidden" name="action" value="add">
+              {{ ui.field(t.snips_name, "title", "", "text", "", "", true) }}
+              {{ ui.area(t.snips_body, "body", "", 3) }}
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.snips_add }}</button></div>
+            </form>
+          </details>
+        {% endcall %}
+
+        {# ══ Assistant ══════════════════════════════════════════════════
+           Email and search with AI, with the person's own key, at the service
+           they chose: Claude, GPT, Gemini and others, up to
+           their own. Several keys can lie here, one service works.
+           Without a key there is no assistant: the client sends email text nowhere
+           by itself. The key does not come back to the page: one only sees
+           that it is there. #}
+        {% call section("assistant", t.assist_title, t.assist_hint) %}
+          <div class="stack gap-4">
+            <div class="cluster gap-2">
+              {% if assistant.on %}
+              {{ ui.badge(t.assist_on ~ ": " ~ assistant.active_name ~ " · " ~ assistant.active_model, "ok") }}
+              {% else %}
+              {{ ui.badge(t.assist_off, "") }}
+              {% endif %}
+            </div>
+
+            {# Services as link tiles: each has its own form under it, and the form's
+               address can be opened again. A tile shows where a key already
+               lies and which service the assistant uses now. #}
+            <div class="field">
+              <span class="field__label">{{ t.assist_service }}</span>
+              <div class="services">
+                {% for p in assistant.providers %}
+                <a class="service{% if p.shown %} is-on{% endif %}" href="/settings?assist={{ p.id }}#assistant"
+                   {%- if p.shown %} aria-current="true"{% endif %}>
+                  <span class="service__name truncate">{{ p.name }}</span>
+                  {% if p.active %}<span class="service__mark">{{ t.assist_in_use }}</span>
+                  {% elif p.has_key %}<span class="service__mark">{{ t.assist_has_key }}</span>{% endif %}
+                </a>
+                {% endfor %}
+              </div>
+              <span class="field__hint">{{ t.assist_service_hint }}</span>
+            </div>
+
+            <form class="form" method="post" action="/settings/assistant">
+              <input type="hidden" name="provider" value="{{ assistant.form.id }}">
+
+              {% if assistant.form.own %}
+              {{ ui.field(t.assist_url, "url", assistant.form.url, "text", "https://llm.example.com/v1", t.assist_url_hint, true) }}
+              {% endif %}
+
+              {% if assistant.form.has_key %}
+              {{ ui.field(t.assist_key, "key", "", "password", assistant.form.key_like, t.assist_key_kept, false, false, "off") }}
+              {% elif assistant.form.own %}
+              {{ ui.field(t.assist_key, "key", "", "password", "", t.assist_key_own, false, false, "off") }}
+              {% else %}
+              {{ ui.field(t.assist_key, "key", "", "password", assistant.form.key_like, t.assist_key_where | replace("{x}", assistant.form.console), false, false, "off") }}
+              {% endif %}
+
+              {# The model: the name is typed in or taken from what the service
+                 named for the key. We keep no lists of our own: names at
+                 services change more often than the program is released. #}
+              <div class="field" data-fill>
+                <label class="field__label" for="assist-model">{{ t.assist_model }}</label>
+                <input class="input" id="assist-model" type="text" name="model" value="{{ assistant.form.model }}"
+                       autocomplete="off" spellcheck="false" data-fill-input>
+                {% if assistant.form.models %}
+                <div class="cluster gap-1h">
+                  {% for m in assistant.form.models %}
+                  <button class="chip chip--pick{% if m == assistant.form.model %} is-on{% endif %}" type="button" data-fill-value="{{ m }}">{{ m }}</button>
+                  {% endfor %}
+                </div>
+                {% endif %}
+                {% if assistant.form.more %}
+                <details class="fold">
+                  <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.assist_models_more }} · {{ assistant.form.more | length }}</span></summary>
+                  <div class="cluster gap-1h fold__body">
+                    {% for m in assistant.form.more %}
+                    <button class="chip chip--pick" type="button" data-fill-value="{{ m }}">{{ m }}</button>
+                    {% endfor %}
+                  </div>
+                </details>
+                {% endif %}
+                <span class="field__hint">{{ t.assist_model_hint if assistant.form.models else t.assist_model_later }}</span>
+              </div>
+
+              <div class="form__foot">
+                <button class="btn btn--primary" type="submit" name="action" value="save">{{ t.assist_check_save }}</button>
+                {% if assistant.form.has_key and not assistant.form.active %}
+                <button class="btn btn--outline" type="submit" name="action" value="use" formnovalidate>{{ t.assist_use }}</button>
+                {% endif %}
+                {% if assistant.form.has_key %}
+                <button class="btn btn--danger" type="submit" name="action" value="drop" formnovalidate
+                        data-confirm="{{ t.assist_drop_confirm }}" data-confirm-yes="{{ t.assist_drop }}">{{ t.assist_drop }}</button>
+                {% endif %}
+              </div>
+            </form>
+
+            {# The continuation hint while typing. Off until the person
+               turns it on: every pause in typing is a request to the service, with
+               the email text and at their expense. #}
+            {% if assistant.on %}
+            <form class="form" method="post" action="/settings/assistant" data-assist-next-form>
+              <input type="hidden" name="action" value="next">
+              {{ ui.switch("next", "1", t.assist_next, assistant.next) }}
+              <p class="section__hint">{{ t.assist_next_hint }}</p>
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+            </form>
+            {% endif %}
+          </div>
+        {% endcall %}
+
+        {# ══ Saved searches ═════════════════════════════════════════════ #}
+        {% call section("searches", t.search_saved, t.searches_hint) %}
+          {% if shell.searches %}
+          <div class="table table--pairs">
+            {% for s in shell.searches %}
+            <div class="table__row">
+              <a class="table__cell table__cell--main cluster gap-2" href="/mail?{{ s.query }}">{{ ui.icon("bookmark") }}<span class="truncate">{{ s.name }}</span></a>
+              <span class="table__cell table__cell--meta mono wide-only">{{ s.query }}</span>
+              <form class="table__cell table__cell--acts" method="post" action="/searches">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ s.id }}">
+                <input type="hidden" name="back" value="/settings#searches">
+                {{ ui.icon_button("trash", t.action_delete, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.searches_empty, "", "", true) }}
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Security ═══════════════════════════════════════════════════
+           The mail password is the key to all correspondence, and through it to resetting
+           the passwords of everything else. #}
+        {% call section("security", t.security_title, t.security_hint) %}
+          <h3 class="section__sub">{{ t.password_title }}</h3>
+          <form class="form" method="post" action="/settings/password">
+            <div class="form__row">
+              {{ ui.field(t.password_current, "current", "", "password", "", "", true, false, "current-password") }}
+              {{ ui.field(t.password_new, "fresh", "", "password", "", t.password_hint, true, false, "new-password") }}
+            </div>
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.password_change }}</button></div>
+          </form>
+
+          {# A passkey is sign-in without a password: the device signs our
+             challenge after a fingerprint or a PIN. The list is in plain view: a foreign
+             key in it is a foreign sign-in. The add form is shown by the
+             script: without it and without browser support the button would do
+             nothing. #}
+          <h3 class="section__sub" id="passkeys">{{ t.passkey_title }}</h3>
+          <p class="section__hint">{{ t.passkey_hint }}</p>
+          {% if passkeys %}
+          <div class="table table--edit table--passkeys table--stack" data-passkeys>
+            {% for k in passkeys %}
+            <div class="table__row" data-passkey="{{ k.id }}">
+              <form class="table__cell cluster gap-2" method="post" action="/settings/passkey">
+                <input type="hidden" name="action" value="rename">
+                <input type="hidden" name="id" value="{{ k.id }}">
+                <input class="input" type="text" name="name" value="{{ k.name }}" maxlength="60" aria-label="{{ t.passkey_name }}" required>
+                <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              </form>
+              <span class="table__cell table__cell--meta">{{ t.passkey_added_at }} {{ k.added }} · {% if k.used %}{{ t.passkey_used_at }} {{ k.used }}{% else %}{{ t.passkey_unused }}{% endif %}</span>
+              <form class="table__cell table__cell--acts" method="post" action="/settings/passkey"
+                    data-confirm="{{ t.passkey_drop_confirm }}" data-confirm-yes="{{ t.passkey_drop }}">
+                <input type="hidden" name="action" value="drop">
+                <input type="hidden" name="id" value="{{ k.id }}">
+                {{ ui.icon_button("trash", t.passkey_drop, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <form class="form" method="post" action="/settings/passkey" data-passkey-add hidden>
+            <input type="hidden" name="action" value="add">
+            <input type="hidden" name="token">
+            <input type="hidden" name="cred">
+            <input type="hidden" name="client">
+            <input type="hidden" name="device">
+            <input type="hidden" name="key">
+            <input type="hidden" name="alg">
+            <div class="form__row">
+              {{ ui.field(t.passkey_name, "name", "", "text", t.passkey_name_ph, t.passkey_name_hint) }}
+              <button class="btn btn--outline" type="submit">{{ ui.icon("key") }}<span>{{ t.passkey_add }}</span></button>
+            </div>
+          </form>
+          <p class="section__hint" data-passkey-none>{{ t.passkey_unsupported }}</p>
+
+          {# Single sign-on: the account is linked to an account of the organisation's
+             sign-in service. The section exists only when the administrator
+             has set the service up. #}
+          {% if sso.ready %}
+          <h3 class="section__sub" id="sso">{{ t.sso_title }}</h3>
+          <p class="section__hint">{{ t.sso_hint | replace("{name}", sso.label) }}</p>
+          {% if sso.linked %}
+          {{ ui.notice(t.sso_linked_as ~ (" " ~ sso.email if sso.email else ""), "ok", "globe") }}
+          <p class="section__hint" data-sso-state>{{ t.sso_since }} {{ sso.since }} · {% if sso.used %}{{ t.passkey_used_at }} {{ sso.used }}{% else %}{{ t.passkey_unused }}{% endif %}</p>
+          <form method="post" action="/settings/sso" data-sso-unlink
+                data-confirm="{{ t.sso_unlink_confirm }}" data-confirm-yes="{{ t.sso_unlink }}">
+            <input type="hidden" name="action" value="unlink">
+            <button class="btn btn--outline" type="submit">{{ t.sso_unlink }}</button>
+          </form>
+          {% else %}
+          {# A link, not a form: linking leads to the service's site, and the page
+             policy does not allow a form to do that. The session token in the address
+             prevents starting the linking from outside. #}
+          <div><a class="btn btn--outline" href="/settings/sso/link?k={{ sso.key }}" data-sso-link>{{ ui.icon("globe") }}<span>{{ t.sso_link | replace("{name}", sso.label) }}</span></a></div>
+          {% endif %}
+          {% endif %}
+
+          <h3 class="section__sub">{{ t.totp_title }}</h3>
+          <p class="section__hint">{{ t.totp_hint_long }}</p>
+
+          {% if security.codes %}
+          {# The only time the codes are visible: the database holds only hashes. #}
+          {{ ui.notice(t.totp_codes_hint, "warn", "key") }}
+          <ul class="codes">
+            {% for c in security.codes %}<li class="mono">{{ c }}</li>{% endfor %}
+          </ul>
+
+          {% elif security.secret %}
+          {# We show the QR and wait for the code. We turn it on only after a correct code:
+             otherwise a person with a misconfigured app would lock themselves
+             out. #}
+          <div class="totp">
+            <div class="totp__qr">{{ security.qr | safe }}</div>
+            <div class="stack gap-3">
+              <p class="section__hint">{{ t.totp_scan }}</p>
+              <code class="mono totp__secret">{{ security.secret }}</code>
+              {% if security.bad %}{{ ui.notice(t.totp_error, "bad", "alert") }}{% endif %}
+              <form class="cluster gap-2" method="post" action="/settings/totp">
+                <input type="hidden" name="action" value="confirm">
+                <input class="input input--code" type="text" name="code" inputmode="numeric" maxlength="6"
+                       required autofocus placeholder="000000" aria-label="{{ t.totp_code }}">
+                <button class="btn btn--primary btn--lg" type="submit">{{ t.totp_confirm }}</button>
+              </form>
+            </div>
+          </div>
+
+          {% elif security.on %}
+          {{ ui.notice(t.totp_on ~ " · " ~ t.totp_left ~ " " ~ security.left, "ok", "shield") }}
+          <form method="post" action="/settings/totp" data-confirm="{{ t.totp_off_confirm }}" data-confirm-yes="{{ t.totp_off }}">
+            <input type="hidden" name="action" value="disable">
+            <button class="btn btn--outline" type="submit">{{ t.totp_off }}</button>
+          </form>
+
+          {% else %}
+          <form method="post" action="/settings/totp">
+            <input type="hidden" name="action" value="begin">
+            <button class="btn btn--outline" type="submit">{{ ui.icon("shield") }}<span>{{ t.totp_start }}</span></button>
+          </form>
+          {% endif %}
+
+          {# Someone else's live session is the only visible sign that
+             the password was used. So the list of open sessions is
+             in plain view. #}
+          <h3 class="section__sub">{{ t.sessions_title }}</h3>
+          <p class="section__hint">{{ t.sessions_hint }}</p>
+          <div class="table table--sessions table--stack">
+            {% for s in sessions %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main cluster gap-2">
+                <span class="truncate">{{ s.device }}</span>
+                {% if s.current %}{{ ui.badge(t.sessions_this, "ok") }}{% endif %}
+              </span>
+              <span class="table__cell table__cell--meta mono">{{ s.ip }}</span>
+              <span class="table__cell table__cell--meta">{{ s.seen }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% if sessions | length > 1 %}
+          <form method="post" action="/settings/sessions"
+                data-confirm="{{ t.sessions_revoke_confirm }}" data-confirm-yes="{{ t.sessions_revoke }}">
+            <button class="btn btn--outline" type="submit">{{ ui.icon("logout") }}<span>{{ t.sessions_revoke }}</span></button>
+          </form>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Site keys ══════════════════════════════════════════════════
+           A site has no need to know the mail password: a key gives it one thing: sending
+           emails from the named mailbox and passing subscribers. The key itself
+           is visible once: the database holds only its fingerprint. #}
+        {% call section("api", t.api_title, t.api_hint) %}
+          {% if api.fresh %}
+          {{ ui.notice(t.api_key_once, "warn", "key") }}
+          <div class="copyline" data-api-fresh>
+            <code class="mono truncate" data-copy-source>{{ api.fresh }}</code>
+            <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+          </div>
+          {% endif %}
+
+          {% if api.keys %}
+          <div class="table table--keys table--stack">
+            {% for k in api.keys %}
+            <div class="table__row" data-api-key="{{ k.id }}">
+              <span class="table__cell table__cell--main truncate">{{ k.name }}{% if k.leads %} {{ ui.badge(t.api_leads_badge) }}{% endif %}</span>
+              <span class="table__cell table__cell--meta mono">{{ k.prefix }}…</span>
+              <span class="table__cell table__cell--meta truncate">{{ k.mailbox if k.mailbox else t.api_box_gone }}</span>
+              <span class="table__cell table__cell--meta nowrap">{{ t.api_today }} {{ k.used }} / {{ k.limit }}{% if k.last %} · {{ k.last }}{% endif %}</span>
+              <form class="table__cell table__cell--acts" method="post" action="/settings/api"
+                    data-confirm="{{ t.api_drop_confirm }}" data-confirm-yes="{{ t.api_drop }}">
+                <input type="hidden" name="action" value="drop">
+                <input type="hidden" name="id" value="{{ k.id }}">
+                {{ ui.icon_button("trash", t.api_drop, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.api_none, "", "", true) }}
+          {% endif %}
+
+          {% if api.boxes %}
+          <details class="fold"{% if not api.keys %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.api_new }}</span></summary>
+            <form class="fold__body form" method="post" action="/settings/api">
+              <input type="hidden" name="action" value="create">
+              {{ ui.field(t.api_name, "name", "", "text", t.api_name_hint, "", true) }}
+              <div class="form__row">
+                <div class="field">
+                  <span class="field__label">{{ t.mailing_box }}</span>
+                  {{ ui.pick_box("account_id", api.boxes, 0) }}
+                </div>
+                {{ ui.field(t.api_limit, "daily_limit", "1000", "number", "", t.api_limit_hint, false, false, "off", false, "", 'min="1" max="100000"') }}
+              </div>
+              {# A separate right: a key from a site's code is not trusted with cold outreach until the person says so. #}
+              <div class="field" data-api-leads>
+                {{ ui.check("leads", "1", t.api_leads, false) }}
+                <span class="field__hint">{{ t.api_leads_hint }}</span>
+              </div>
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.api_create }}</button></div>
+            </form>
+          </details>
+          {% endif %}
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.api_how }}</span></summary>
+            <div class="fold__body stack gap-3">
+              <p class="section__hint">{{ t.api_how_send }}</p>
+              <pre class="codeblock">curl {{ api.base }}/api/v1/send \
+  -H "Authorization: Bearer mr_…" -H "Content-Type: application/json" \
+  -d '{"to": "client@example.com", "subject": "Order received", "text": "Thank you!"}'</pre>
+              <p class="section__hint">{{ t.api_how_join }}</p>
+              <pre class="codeblock">curl {{ api.base }}/api/v1/subscribers \
+  -H "Authorization: Bearer mr_…" -H "Content-Type: application/json" \
+  -d '{"list": "LIST_KEY", "email": "client@example.com", "tags": ["site"]}'</pre>
+              <p class="section__hint">{{ t.api_how_more }}</p>
+              <p class="section__hint">{{ t.api_how_leads }}</p>
+              <pre class="codeblock">curl {{ api.base }}/api/v1/prospects \
+  -H "Authorization: Bearer mr_…" -H "Content-Type: application/json" \
+  -d '{"campaign": 12, "email": "ivan@example.com", "name": "Ivan", "fields": {"company": "Example LLC"}}'</pre>
+              <p class="section__hint">{{ t.api_how_leads_more }}</p>
+              <p class="section__hint">{{ t.api_how_idem }}</p>
+              <pre class="codeblock">curl {{ api.base }}/api/v1/send \
+  -H "Authorization: Bearer mr_…" -H "Idempotency-Key: order-1042" -H "Content-Type: application/json" \
+  -d '{"to": "client@example.com", "subject": "Order received", "text": "Thank you!"}'</pre>
+            </div>
+          </details>
+
+          {% if api.sends %}
+          <h3 class="section__sub">{{ t.api_sends }}</h3>
+          <div class="table table--sitemail table--stack">
+            {% for s in api.sends %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main truncate">{{ s.to }}</span>
+              <span class="table__cell truncate">{{ s.subject }}</span>
+              <span class="table__cell">{{ ui.badge(t["api_fate_" ~ s.fate], "ok" if s.fate == "sent" else ("bad" if s.fate in ["failed", "bounced"] else "")) }}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap wide-only">{{ s.when }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Webhooks ═══════════════════════════════════════════════════
+           A site that sends emails with a key needs more than knowing the email
+           was accepted: it needs to know how it ended. Asking about it
+           once a minute is thousands of requests for a rare "bounced". A webhook
+           turns the conversation around: the client speaks up itself when there is something. #}
+        {% call section("hooks", t.hooks_title, t.hooks_hint) %}
+          {% if hooks.fresh %}
+          {{ ui.notice(t.hooks_secret_once, "warn", "key") }}
+          <div class="copyline" data-hook-fresh>
+            <code class="mono truncate" data-copy-source>{{ hooks.fresh }}</code>
+            <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+          </div>
+          {% endif %}
+
+          {% for h in hooks.list %}
+          <details class="fold" data-hook="{{ h.id }}">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span class="truncate">{{ h.title }}</span>
+              {{ ui.badge(t["hooks_state_" ~ h.state], "ok" if h.state == "on" else ("bad" if h.state == "failing" else ("warn" if h.state == "trouble" else ""))) }}
+            </summary>
+            <div class="fold__body stack gap-3">
+              <code class="mono hook__url" data-hook-url>{{ h.url }}</code>
+              <div class="cluster gap-1" data-hook-kinds>
+                {% for k in h.kinds %}{{ ui.badge(t["hooks_short_" ~ k]) }}{% endfor %}
+              </div>
+              <div class="cluster gap-2">
+                <form method="post" action="/settings/hooks">
+                  <input type="hidden" name="id" value="{{ h.id }}">
+                  <button class="btn btn--outline btn--sm" type="submit" name="action" value="ping">{{ ui.icon("send") }}<span>{{ t.hooks_ping }}</span></button>
+                </form>
+                <form method="post" action="/settings/hooks">
+                  <input type="hidden" name="id" value="{{ h.id }}">
+                  {% if h.active %}
+                  <button class="btn btn--outline btn--sm" type="submit" name="action" value="off">{{ ui.icon("bell-off") }}<span>{{ t.hooks_off }}</span></button>
+                  {% else %}
+                  <button class="btn btn--outline btn--sm" type="submit" name="action" value="on">{{ ui.icon("bell") }}<span>{{ t.hooks_on }}</span></button>
+                  {% endif %}
+                </form>
+                <form method="post" action="/settings/hooks" data-confirm="{{ t.hooks_rotate_confirm }}" data-confirm-yes="{{ t.hooks_rotate }}">
+                  <input type="hidden" name="id" value="{{ h.id }}">
+                  <button class="btn btn--outline btn--sm" type="submit" name="action" value="rotate">{{ ui.icon("key") }}<span>{{ t.hooks_rotate }}</span></button>
+                </form>
+                <form method="post" action="/settings/hooks" data-confirm="{{ t.hooks_drop_confirm }}" data-confirm-yes="{{ t.hooks_drop }}">
+                  <input type="hidden" name="id" value="{{ h.id }}">
+                  <button class="btn btn--danger btn--sm" type="submit" name="action" value="drop">{{ ui.icon("trash") }}<span>{{ t.hooks_drop }}</span></button>
+                </form>
+              </div>
+
+              <h3 class="section__sub">{{ t.hooks_log }}</h3>
+              {% if h.calls %}
+              <div class="table table--hooklog table--stack">
+                {% for c in h.calls %}
+                <div class="table__row" data-hook-call="{{ c.event }}">
+                  <span class="table__cell table__cell--main mono truncate">{{ c.event }}</span>
+                  <span class="table__cell">{{ ui.badge(t["hooks_fate_" ~ c.fate], "ok" if c.fate == "ok" else ("bad" if c.fate == "lost" else "warn")) }}</span>
+                  <span class="table__cell table__cell--meta truncate">{% if c.fate == "ok" %}HTTP {{ c.status }}{% elif c.attempts %}{{ c.error }}{% endif %}</span>
+                  <span class="table__cell table__cell--meta table__cell--num nowrap wide-only">{{ c.when }}</span>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="section__hint">{{ t.hooks_log_none }}</p>
+              {% endif %}
+            </div>
+          </details>
+          {% else %}
+          {{ ui.empty(t.hooks_none, "", "", true) }}
+          {% endfor %}
+
+          {% if hooks.full %}
+          <p class="section__hint">{{ t.told_hook_many }}</p>
+          {% else %}
+          <details class="fold" data-hook-new{% if not hooks.list %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.hooks_new }}</span></summary>
+            <form class="fold__body form" method="post" action="/settings/hooks">
+              <input type="hidden" name="action" value="create">
+              <div class="form__row">
+                {{ ui.field(t.hooks_name, "name", "", "text", t.hooks_name_hint) }}
+                {{ ui.field(t.hooks_url, "url", "", "url", "https://example.com/hooks/mailrust", t.hooks_url_hint, true) }}
+              </div>
+              <div class="field">
+                <span class="field__label">{{ t.hooks_events }}</span>
+                <div class="stack gap-2">
+                  {% for k in hooks.kinds %}{{ ui.check("kind", k, t["hooks_kind_" ~ k], k == "email") }}{% endfor %}
+                </div>
+              </div>
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.hooks_create }}</button></div>
+            </form>
+          </details>
+          {% endif %}
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.hooks_how }}</span></summary>
+            <div class="fold__body stack gap-3">
+              <p class="section__hint">{{ t.hooks_how_sign }}</p>
+              <pre class="codeblock">POST /hooks/mailrust
+X-Mailrust-Event: email.bounced
+X-Mailrust-Delivery: 5f2c…
+X-Mailrust-Signature: t=1791600000,v1=9a41…
+
+{"id": "5f2c…", "event": "email.bounced", "created_at": 1791600000,
+ "data": {"id": 1042, "to": "client@example.com", "subject": "Order received", "detail": "hard 5.1.1 · User unknown"}}</pre>
+              <p class="section__hint">{{ t.hooks_how_retry }}</p>
+              <p class="section__hint">{{ t.hooks_how_repeat }}</p>
+            </div>
+          </details>
+        {% endcall %}
+
+        {# ══ PGP keys ═══════════════════════════════════════════════════
+           Mail is built so that an email in transit is read by everyone it
+           passes through. TLS closes the wire between servers, but not the
+           servers themselves: on their disks the email lies in the open. #}
+        {% call section("pgp", t.pgp_title, t.pgp_hint) %}
+          {% for k in pgp_keys %}
+          <details class="fold">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span class="truncate">{{ k.email }}</span>
+              {% if k.own %}{{ ui.badge(t.pgp_own, "ok") }}{% endif %}
+            </summary>
+            <div class="fold__body stack gap-3">
+              {# The fingerprint is compared by eye and over the phone, so it
+                 is split into groups instead of running as one line. #}
+              <code class="mono pgp__print">{{ k.fingerprint }}</code>
+              {{ ui.area(t.pgp_show, "", k.public_key, 6, "", "", true, "readonly") }}
+              <form method="post" action="/settings/pgp" data-confirm="{{ t.pgp_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ k.id }}">
+                <button class="btn btn--danger btn--sm" type="submit">{{ ui.icon("trash") }}<span>{{ t.action_delete }}</span></button>
+              </form>
+            </div>
+          </details>
+          {% endfor %}
+
+          <form class="form" method="post" action="/settings/pgp">
+            <input type="hidden" name="action" value="create">
+            <div class="form__row">
+              {{ ui.field(t.pgp_create, "email", "", "email", t.pgp_own_email, "", true) }}
+              <button class="btn btn--outline" type="submit">{{ ui.icon("key") }}<span>{{ t.pgp_create }}</span></button>
+            </div>
+          </form>
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.pgp_import }}</span></summary>
+            <form class="fold__body form" method="post" action="/settings/pgp">
+              <input type="hidden" name="action" value="import">
+              {{ ui.area("", "armored", "", 5, "-----BEGIN PGP PUBLIC KEY BLOCK-----", t.pgp_import_hint, true, 'aria-label="' ~ t.pgp_import ~ '"') }}
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.pgp_import }}</button></div>
+            </form>
+          </details>
+        {% endcall %}
+
+        {# ══ Migration and export ═══════════════════════════════════════
+           The right to leave is part of the right to own. A client from which you cannot
+           take your correspondence in one file holds you not by convenience but by the
+           impossibility of leaving. #}
+        {% call section("data", t.data_title, "") %}
+          <h3 class="section__sub">{{ t.export_title }}</h3>
+          <p class="section__hint">{{ t.export_hint }}</p>
+          <div class="cluster gap-2">
+            <a class="btn btn--outline" href="/export.mbox">{{ ui.icon("download") }}<span>{{ t.export_all }}</span></a>
+            <a class="btn btn--outline" href="/export.mbox?folder=inbox">{{ ui.icon("download") }}<span>{{ t.export_inbox }}</span></a>
+            <a class="btn btn--outline" href="/export.mbox?folder=sent">{{ ui.icon("download") }}<span>{{ t.export_sent }}</span></a>
+          </div>
+
+          {% if boxes %}
+          {# Uploading back. A client that can only give out is a one-way
+             road. Emails are put on the server over IMAP, so they
+             appear in all programs, not only here. #}
+          <h3 class="section__sub">{{ t.import_title }}</h3>
+          <p class="section__hint">{{ t.import_hint }}</p>
+          <form class="form" method="post" action="/import.mbox" enctype="multipart/form-data">
+            <div class="form__row">
+              <div class="field">
+                <span class="field__label">{{ t.migrate_into }}</span>
+                {{ ui.pick_box("account_id", shell.accounts, 0) }}
+              </div>
+              <div class="field">
+                <span class="field__label">{{ t.pick_folder }}</span>
+                {{ ui.pick("folder", [
+                     {"value": "archive", "label": t.folder_archive},
+                     {"value": "inbox",   "label": t.folder_inbox},
+                     {"value": "sent",    "label": t.folder_sent}
+                   ], "archive") }}
+              </div>
+            </div>
+            <div class="form__foot">
+              {{ ui.file_pick("file", t.import_pick, ".mbox,application/mbox", false, true) }}
+              <button class="btn btn--outline" type="submit">{{ t.import_do }}</button>
+            </div>
+          </form>
+
+          {# Take emails from the old server directly, without exporting to
+             a file. #}
+          <h3 class="section__sub">{{ t.migrate_title }}</h3>
+          <p class="section__hint">{{ t.migrate_hint }}</p>
+          <form class="form" method="post" action="/settings/migrate">
+            <div class="form__row">
+              <div class="field">
+                <span class="field__label">{{ t.migrate_into }}</span>
+                {{ ui.pick_box("account_id", shell.accounts, 0) }}
+              </div>
+              {{ ui.field(t.migrate_host, "host", "", "text", "imap.example.com", "", true) }}
+              {{ ui.field(t.migrate_port, "port", "993", "text", "", "", false, true) }}
+            </div>
+            <div class="form__row">
+              {{ ui.field(t.migrate_login, "login", "", "text", "", "", true) }}
+              {{ ui.field(t.migrate_password, "password", "", "password", "", "", true, false, "new-password") }}
+            </div>
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.migrate_do }}</button></div>
+          </form>
+          {% endif %}
+        {% endcall %}
+
+        {% if is_admin %}
+        {# ══ Sign-in without a password ═════════════════════════════════
+           Gmail and Microsoft 365 let a mail program in by the person's
+           permission, and only an application registered at the service may ask
+           for it. Its data is shared by the installation: the owner enters it. #}
+        {% call section("grants", t.oauth_title, t.oauth_hint) %}
+          <div class="stack gap-2">
+            <p class="section__hint">{{ t.oauth_redirect }}</p>
+            <div class="copyline">
+              <code class="mono" data-copy-source>{{ grants.redirect }}</code>
+              <button class="btn btn--sm btn--outline" type="button" data-copy>{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+            </div>
+          </div>
+
+          {% for service in grants.services %}
+          <details class="fold" data-grant-app="{{ service.id }}"{% if not grants.any and loop.first %} open{% endif %}>
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span>{{ service.name }}</span>
+              {{ ui.badge(t.oauth_ready if service.ready else t.oauth_absent, "ok" if service.ready else "") }}
+            </summary>
+            <div class="fold__body stack gap-3">
+              <p class="section__hint">{{ t["oauth_how_" ~ service.id] }}</p>
+              <form class="form" method="post" action="/settings/oauth">
+                <input type="hidden" name="provider" value="{{ service.id }}">
+                {{ ui.field(t.oauth_client_id, "client_id", service.client_id, "text", "", "", true, false, "off") }}
+                {{ ui.field(t.oauth_client_secret, "client_secret", "", "password", t.oauth_secret_kept if service.ready else "", t.oauth_secret_hint, not service.ready, false, "new-password") }}
+                {% if service.id == "microsoft" %}
+                {{ ui.field(t.oauth_tenant, "tenant", service.tenant, "text", "common", t.oauth_tenant_hint, false, false, "off") }}
+                {% endif %}
+                <div class="form__foot">
+                  <button class="btn btn--outline" type="submit" name="action" value="save">{{ t.access_save }}</button>
+                </div>
+              </form>
+              {% if service.ready %}
+              <form method="post" action="/settings/oauth"
+                    data-confirm="{{ t.oauth_drop_confirm | replace("{name}", service.name) }}" data-confirm-yes="{{ t.oauth_drop }}">
+                <input type="hidden" name="provider" value="{{ service.id }}">
+                <input type="hidden" name="action" value="drop">
+                <button class="btn btn--sm btn--danger" type="submit">{{ ui.icon("trash") }}<span>{{ t.oauth_drop }}</span></button>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+          {% endfor %}
+        {% endcall %}
+
+        {# ══ Database copies ════════════════════════════════════════════
+           The database holds everything that cannot be restored from anywhere: mailbox passwords,
+           PGP keys, the second factor. Emails will survive a loss (they are on
+           the mail server), but nobody will restore the keys. A copy is
+           all the mail of all mailboxes at once, so only the owner takes it. #}
+        {% call section("backups", t.backup_title, t.backup_hint) %}
+          {% if backups %}
+          <div class="table table--list">
+            {% for b in backups %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ b.when }}</span>
+              <span class="table__cell table__cell--meta">{{ b.size }}</span>
+              <span class="table__cell table__cell--acts">
+                <a class="btn btn--sm" href="/backups/{{ b.name }}">{{ ui.icon("download") }}<span>{{ t.backup_download }}</span></a>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.notice(t.backup_none, "warn", "alert") }}
+          {% endif %}
+          <form method="post" action="/settings/backup">
+            <input type="hidden" name="action" value="now">
+            <button class="btn btn--outline" type="submit">{{ ui.icon("database") }}<span>{{ t.backup_now }}</span></button>
+          </form>
+        {% endcall %}
+
+        {# ══ People ═════════════════════════════════════════════════════
+           Creating a person and giving them access to mail are different decisions:
+           first the account, then the mailboxes one by one. An ordinary person
+           should not even see who else uses the mailboxes. #}
+        {% call section("people", t.people_title, t.people_hint) %}
+          {% for person in people %}
+          <details class="fold{% if not person.active %} is-off{% endif %}">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}{{ ui.icon("user") }}<span>{{ person.login }}</span>
+              {% if person.me %}{{ ui.badge(t.people_you, "ok") }}{% endif %}
+              {% if person.admin %}{{ ui.badge(t.people_admin) }}{% endif %}
+              {% if not person.active %}{{ ui.badge(t.people_off, "warn") }}{% endif %}
+              {% if person.totp %}{{ ui.badge(t.admin_totp_on) }}{% endif %}
+            </summary>
+            <div class="fold__body stack gap-3">
+              {# A new password, when the person forgot theirs. Their sessions
+                 close: they must sign in with the new one. #}
+              <form class="form" method="post" action="/settings/person">
+                <input type="hidden" name="action" value="reset">
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <div class="form__row">
+                  {{ ui.field(t.people_reset, "password", "", "password", "", t.people_reset_hint, true, false, "new-password") }}
+                  <button class="btn btn--outline" type="submit">{{ t.people_reset_do }}</button>
+                </div>
+              </form>
+              {# The person was left without a phone and backup codes: the second step
+                 is removed by the administrator. #}
+              {% if person.totp and not person.me %}
+              <form method="post" action="/settings/person" data-person-totp-off
+                    data-confirm="{{ t.people_totp_off_confirm }}" data-confirm-yes="{{ t.people_totp_off }}">
+                <input type="hidden" name="action" value="totp-off">
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <button class="btn btn--sm btn--outline" type="submit">{{ ui.icon("shield") }}<span>{{ t.people_totp_off }}</span></button>
+              </form>
+              {% endif %}
+              {% if not person.me %}
+              <form method="post" action="/settings/person"
+                    {% if person.active %}data-confirm="{{ t.people_disable_confirm }}" data-confirm-yes="{{ t.people_disable }}"{% endif %}>
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <button class="btn btn--sm{% if person.active %} btn--danger{% else %} btn--outline{% endif %}" type="submit">
+                  {{ t.people_disable if person.active else t.people_enable }}
+                </button>
+              </form>
+              {% endif %}
+              {# Only a disabled record can be erased: two clicks away from
+                 a mistake, not one. #}
+              {% if not person.me and not person.active %}
+              <form method="post" action="/settings/person"
+                    data-confirm="{{ t.people_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ person.id }}">
+                <button class="btn btn--sm btn--danger" type="submit">{{ ui.icon("trash") }}<span>{{ t.people_delete }}</span></button>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+          {% endfor %}
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.people_new }}</span></summary>
+            <form class="fold__body form" method="post" action="/settings/person">
+              <div class="form__row">
+                {{ ui.field(t.people_login, "login", "", "text", "", "", true) }}
+                {{ ui.field(t.settings_password, "password", "", "password", "", t.password_hint, true, false, "new-password") }}
+                <button class="btn btn--outline" type="submit">{{ t.people_add }}</button>
+              </div>
+            </form>
+          </details>
+        {% endcall %}
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {# The last action's result. It used to stand as a bar at the very top of
+     the page, while the saved form lay three screens below, and
+     after jumping to it by anchor the bar was not visible at all. #}
+  {% if added %}{{ ui.toast(added, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+
+  {# A rule was applied to mail that already arrived. How many emails it
+     matched is said by the line itself; it can be undone right there. #}
+  {% if revert %}
+  {% call ui.toast_act("/messages/undo", revert.label, t.undo_action, t.toast_close, look.grace, revert.count, 0, "", "funnel") %}
+    <input type="hidden" name="token" value="{{ revert.token }}">
+    <input type="hidden" name="back" value="/settings">
+  {% endcall %}
+  {% elif applied == "none" %}{{ ui.toast(t.rule_apply_nothing, t.toast_close, "alert", "bad", 0) }}
+  {% elif applied == "0" %}{{ ui.toast(t.rule_applied_none, t.toast_close, "funnel") }}
+  {% endif %}
+  {% if fail %}{{ ui.toast(t.action_failed ~ " " ~ fail, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if undone == "1" %}{{ ui.toast(t.undo_done, t.toast_close, "undo") }}
+  {% elif undone == "0" %}{{ ui.toast(t.undo_expired, t.toast_close, "clock") }}{% endif %}
+{% endblock %}

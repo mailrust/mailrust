@@ -1,0 +1,256 @@
+[
+  {
+    "title": "Getting started",
+    "pages": [
+      [
+        "",
+        "Introduction"
+      ],
+      [
+        "getting-started/install",
+        "Install"
+      ],
+      [
+        "getting-started/agent-install",
+        "Install with an AI agent"
+      ],
+      [
+        "getting-started/first-run",
+        "First run"
+      ],
+      [
+        "getting-started/mailboxes",
+        "Connect a mailbox"
+      ]
+    ]
+  },
+  {
+    "title": "Mail",
+    "pages": [
+      [
+        "mail/inbox",
+        "Inbox"
+      ],
+      [
+        "mail/reading",
+        "Reading"
+      ],
+      [
+        "mail/writing",
+        "Writing"
+      ],
+      [
+        "mail/search",
+        "Search"
+      ],
+      [
+        "mail/rules",
+        "Rules and auto-reply"
+      ],
+      [
+        "mail/shared",
+        "Shared mailboxes"
+      ],
+      [
+        "mail/contacts",
+        "Contacts"
+      ],
+      [
+        "mail/calendar",
+        "Calendar and booking"
+      ],
+      [
+        "mail/tasks",
+        "Tasks"
+      ],
+      [
+        "mail/assistant",
+        "Writing assistant"
+      ],
+      [
+        "mail/import-export",
+        "Import and export"
+      ],
+      [
+        "mail/shortcuts",
+        "Keyboard shortcuts"
+      ]
+    ]
+  },
+  {
+    "title": "Sequences",
+    "pages": [
+      [
+        "outreach/campaigns",
+        "Campaigns"
+      ],
+      [
+        "outreach/prospects",
+        "Leads and pipeline"
+      ],
+      [
+        "outreach/sending",
+        "Sending safely"
+      ]
+    ]
+  },
+  {
+    "title": "Newsletters",
+    "pages": [
+      [
+        "newsletters/lists",
+        "Lists and subscribers"
+      ],
+      [
+        "newsletters/issues",
+        "Issues"
+      ],
+      [
+        "newsletters/series",
+        "Welcome series"
+      ]
+    ]
+  },
+  {
+    "title": "Deliverability",
+    "pages": [
+      [
+        "deliverability/domains",
+        "Domain records"
+      ],
+      [
+        "deliverability/reports",
+        "Reports and tests"
+      ],
+      [
+        "deliverability/links",
+        "Your own link domain"
+      ]
+    ]
+  },
+  {
+    "title": "AI agents",
+    "pages": [
+      [
+        "agents/overview",
+        "Overview"
+      ],
+      [
+        "agents/claude-chatgpt",
+        "claude.ai and ChatGPT"
+      ],
+      [
+        "agents/keys",
+        "Claude Code, Cursor and others"
+      ],
+      [
+        "agents/rights",
+        "Rights and approval"
+      ],
+      [
+        "agents/tools",
+        "Tools reference"
+      ]
+    ]
+  },
+  {
+    "title": "Administration",
+    "pages": [
+      [
+        "admin/console",
+        "Admin console"
+      ],
+      [
+        "admin/license",
+        "License and editions"
+      ],
+      [
+        "admin/people",
+        "People and mailboxes"
+      ],
+      [
+        "admin/google-microsoft",
+        "Google and Microsoft sign-in"
+      ],
+      [
+        "admin/sso",
+        "Single sign-on"
+      ],
+      [
+        "admin/audit",
+        "Audit log and retention"
+      ],
+      [
+        "admin/files",
+        "Attachments and antivirus"
+      ]
+    ]
+  },
+  {
+    "title": "Running mailrust",
+    "pages": [
+      [
+        "running/configuration",
+        "Configuration"
+      ],
+      [
+        "running/https",
+        "HTTPS and proxies"
+      ],
+      [
+        "running/docker",
+        "Docker"
+      ],
+      [
+        "running/updates",
+        "Updates"
+      ],
+      [
+        "running/backups",
+        "Backups"
+      ],
+      [
+        "running/cli",
+        "Command line"
+      ],
+      [
+        "running/troubleshooting",
+        "Troubleshooting"
+      ]
+    ]
+  },
+  {
+    "title": "API",
+    "pages": [
+      [
+        "api/overview",
+        "Overview"
+      ],
+      [
+        "api/send",
+        "Send an email"
+      ],
+      [
+        "api/subscribers",
+        "Lists and subscribers"
+      ],
+      [
+        "api/outreach",
+        "Campaigns and leads"
+      ],
+      [
+        "api/webhooks",
+        "Webhooks"
+      ]
+    ]
+  },
+  {
+    "title": "Releases",
+    "pages": [
+      [
+        "changelog",
+        "What's new"
+      ]
+    ]
+  }
+]

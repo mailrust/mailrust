@@ -1,0 +1,95 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ title if title else t.meet_unknown }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# The booking page: seen by a guest, not our user. Nothing from
+   our interface: no sign-in, no links inside; words in the language of the page's
+   owner, times in the guest's time zone if the browser named it.
+
+   Two steps: a slot, then who is booking. The page needs no script:
+   the day and the slot are plain links. `data-zone-first` asks the client to
+   redraw the page once when it first learns the guest's zone. #}
+<main class="lone" data-meet="{{ stage }}" data-zone-first>
+  {{ ui.brand(t.app_name) }}
+  <div class="lone__body">
+    {% if stage == "pick" %}
+    <h1 class="lone__title">{{ title }}</h1>
+    <p class="lone__text" data-meet-about>{{ host }} · {{ minutes }} {{ t.meet_min }}{% if location %} · {{ location }}{% endif %}</p>
+    {% if note %}<p class="lone__text slotpick__note">{{ note }}</p>{% endif %}
+    {% if trouble %}{{ ui.notice(trouble, "warn", "alert") }}{% endif %}
+    {% if days %}
+    {# Days that have slots, as buttons in several rows: scrolling sideways
+       on a phone is awkward, and there are few days on screen. #}
+    <nav class="slotpick__days" aria-label="{{ t.meet_pick }}">
+      {% for d in days %}
+      <a class="btn {{ 'btn--primary' if d.on else 'btn--outline' }}" href="{{ d.url }}" data-meet-day{% if d.on %} aria-current="date"{% endif %}>{{ d.label }}</a>
+      {% endfor %}
+    </nav>
+    <p class="lone__note" data-meet-zone>{{ day_name }} · {{ t.meet_zone_own if zone_own else t.meet_zone_host }} {{ zone_name }}</p>
+    <div class="slotpick__slots" data-meet-slots>
+      {% for s in slots %}
+      <a class="btn btn--outline" href="{{ s.url }}" data-meet-slot="{{ s.at }}">{{ s.label }}</a>
+      {% endfor %}
+    </div>
+    {% if earlier or later %}
+    <div class="cluster gap-2">
+      {% if earlier %}<a class="btn btn--sm btn--outline" href="{{ earlier }}" data-meet-earlier>{{ ui.icon("chevron-left") }}<span>{{ t.meet_earlier }}</span></a>{% endif %}
+      {% if later %}<a class="btn btn--sm btn--outline" href="{{ later }}" data-meet-later><span>{{ t.meet_later }}</span>{{ ui.icon("chevron-right") }}</a>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <p class="lone__text" data-meet-none>{{ t.meet_none }}</p>
+    {% endif %}
+
+    {% elif stage == "form" %}
+    <h1 class="lone__title">{{ title }}</h1>
+    <p class="lone__text" data-meet-when>{{ when }}</p>
+    {% if trouble %}{{ ui.notice(trouble, "bad", "alert") }}{% endif %}
+    <form class="form joinform" method="post" action="/meet/{{ slug }}">
+      <input type="hidden" name="start" value="{{ at }}">
+      <input type="hidden" name="p" value="{{ mark }}">
+      {{ ui.field(t.meet_name, "name", name, "text", "", "", true, false, "name", not name) }}
+      {{ ui.field(t.meet_email, "email", email, "email", "name@example.com", "", true, false, "email") }}
+      {{ ui.area(t.meet_note, "note", said, 3) }}
+      {# A field not for people: only a robot sees and fills it. #}
+      <input class="joinform__trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="form__foot form__foot--split">
+        <a class="link" href="{{ back }}">{{ t.meet_other_time }}</a>
+        <button class="btn btn--primary" type="submit" data-meet-book>{{ t.meet_book }}</button>
+      </div>
+    </form>
+
+    {% elif stage == "mine" %}
+    <h1 class="lone__title">{{ t.meet_done if fresh else t.meet_mine }}</h1>
+    {% if title %}<p class="lone__text">{{ title }}{% if location %} · {{ location }}{% endif %}</p>{% endif %}
+    <p class="lone__text" data-meet-when>{{ when }}</p>
+    {% if fresh %}<p class="lone__note">{{ t.meet_done_text }} {{ email }}</p>{% endif %}
+    {% if past %}
+    <p class="lone__note">{{ t.meet_past }}</p>
+    {% else %}
+    <form method="post" action="/meet/cancel/{{ token }}"
+          data-confirm="{{ t.meet_cancel_confirm }}" data-confirm-yes="{{ t.meet_cancel }}">
+      <button class="btn btn--outline" type="submit" data-meet-cancel>{{ t.meet_cancel }}</button>
+    </form>
+    {% endif %}
+
+    {% elif stage == "cancelled" %}
+    <h1 class="lone__title">{{ t.meet_cancelled }}</h1>
+    {% if title %}<p class="lone__text">{{ title }}</p>{% endif %}
+    <p class="lone__text" data-meet-when>{{ when }}</p>
+    <p class="lone__note">{{ t.meet_cancelled_text }}</p>
+    {% if again %}<a class="btn btn--outline" href="{{ again }}">{{ t.meet_again }}</a>{% endif %}
+
+    {% elif stage == "closed" %}
+    <h1 class="lone__title">{{ title }}</h1>
+    <p class="lone__text">{{ t.meet_closed }}</p>
+
+    {% else %}
+    <h1 class="lone__title">{{ t.meet_unknown }}</h1>
+    <p class="lone__text">{{ t.meet_unknown_text }}</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

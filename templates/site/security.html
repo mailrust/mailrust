@@ -1,0 +1,30 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ Security: what the product does to keep mail safe ══
+   Every line is something in the code today (checked before publishing).
+   No promises for the future here. #}
+{{ p.pagehead("se", "006", "Security", w.se_kicker, w.se_title, w.se_lead, w) }}
+
+<section class="frame section" aria-label="{{ w.se_kicker }}">
+  {{ p.crosses() }}
+  <div class="wrap spec">
+    {% for group in w.se_groups %}
+    <div class="spec__row">
+      <p class="kicker"><span class="kicker__n">{{ group[0] }}</span><span>{{ group[1] }}</span></p>
+      <div class="spec__facts">
+        {% for fact in group[2] %}
+        <article class="spec__fact">
+          <h3 class="spec__title">{{ fact[0] }}</h3>
+          <p class="cell__text">{{ fact[1] }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{{ p.closing(w.final_kicker, w.cta_title, w, lead=w.cta_lead) }}
+{% endblock %}

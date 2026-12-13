@@ -1,0 +1,15 @@
+-- An email goes by the recipient's clock, not the campaign's.
+--
+-- "Ten to five" in Moscow and in San Francisco are different seven hours of the day,
+-- and an email sent by Moscow hours arrives in California at midnight. A recipient's own
+-- zone existed before, but only if it was named in the list as a separate
+-- column, and hardly anyone does that.
+--
+-- Now a campaign can find out the zone by itself: from the city, country, phone
+-- code and the country domain of the address (`zones::guess`). Which of them had
+-- its say is shown on the prospect's card. A `.com` domain says nothing:
+-- then the email goes by the campaign's clock, as it always did.
+--
+-- It is off for older campaigns: their hours were tuned to what there was.
+-- New ones are created with it on.
+ALTER TABLE campaigns ADD COLUMN local_time INTEGER NOT NULL DEFAULT 0;

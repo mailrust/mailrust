@@ -1,0 +1,143 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   The sidebar: one for the whole product.
+
+   It is the same in the mail, in settings and on Today: navigation
+   that changes from screen to screen makes you look for the
+   way out every time. The server gathers its data in one place
+   (`shell.rs`); a screen only says which item is open.
+   ═══════════════════════════════════════════════════════════════════ #}
+{% import "components.html" as ui %}
+
+{# A sidebar item. `key` is compared with the open item. `drop` is what
+   happens to an email dropped on the item with the mouse: an action and a detail
+   (`archive`, `move:7`, `label:3`). Empty means nothing is dropped on the item. #}
+{% macro item(key, label, href, icon_name="", count=0, unread=false, tone=0, drop="") %}
+<a class="nav__item{% if shell.active == key %} is-on{% endif %}{% if tone %} tone-{{ tone }}{% endif %}" href="{{ href }}"
+   {% if shell.active == key %}aria-current="page"{% endif %}{% if drop %} data-drop="{{ drop }}"{% endif %}>
+  {% if tone %}<span class="nav__mark" aria-hidden="true"><span class="dot"></span></span>
+  {% else %}{{ ui.icon(icon_name) }}{% endif %}
+  <span class="nav__label">{{ label }}</span>
+  {% if count %}<span class="count{% if unread %} count--unread{% endif %}">{{ count }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+<nav class="rail" aria-label="{{ t.section_folders }}" data-rail>
+  <div class="rail__head">{{ ui.brand(t.app_name, "/today") }}</div>
+
+  {# The key is printed next to the action instead of hidden in the help:
+     a hint nobody sees does not count as work. #}
+  {# One mailbox is open: a new email is written on its behalf. #}
+  <a class="btn btn--soft rail__compose" data-compose
+     href="/mail?compose=new{% if shell.open_box %}&box_id={{ shell.open_box }}{% endif %}">
+    {{ ui.icon("pen") }}<span>{{ t.compose }}</span><kbd class="kbd">C</kbd>
+  </a>
+
+  <div class="rail__scroll">
+    <div class="nav">
+      {{ item("today", t.today_title, "/today", "sun") }}
+      {{ item("inbox", t.folder_inbox, "/mail", "inbox", shell.unread, true, 0, "inbox") }}
+      {{ item("flagged", t.folder_flagged, "/mail?folder=flagged", "flag", 0, false, 0, "flag") }}
+      {{ item("snoozed", t.folder_snoozed, "/mail?folder=snoozed", "clock", shell.snoozed) }}
+      {{ item("waiting", t.folder_waiting, "/mail?folder=waiting", "hourglass", shell.overdue) }}
+      {# Tasks: what was promised. The number is how many are open; bold
+         when some of them are overdue. #}
+      {{ item("tasks", t.tasks_title, "/tasks", "check", shell.tasks_open, shell.tasks_late) }}
+      {# Shared mailboxes: what from their mail the person took on. Someone
+         who works alone has no such item: nobody assigns them anything. #}
+      {% if shell.assignable or shell.assigned %}
+      {{ item("assigned", t.folder_assigned, "/mail?folder=assigned", "user", shell.assigned) }}
+      {% endif %}
+    </div>
+
+    <div class="nav">
+      <span class="nav__caption caps">{{ t.section_folders }}</span>
+      {{ item("drafts", t.folder_drafts, "/mail?folder=drafts", "file", shell.drafts) }}
+      {{ item("sent", t.folder_sent, "/mail?folder=sent", "send") }}
+      {{ item("outbox", t.folder_outbox, "/mail?folder=outbox", "outbox", shell.outbox) }}
+      {{ item("archive", t.folder_archive, "/mail?folder=archive", "archive", 0, false, 0, "archive") }}
+      {{ item("junk", t.folder_junk, "/mail?folder=junk", "spam", 0, false, 0, "spam") }}
+      {{ item("trash", t.folder_trash, "/mail?folder=trash", "trash", 0, false, 0, "trash") }}
+      {# Custom folders from the server stand here too: they exist independently of
+         us and are visible from other mail programs: they are folders, not labels. #}
+      {% for f in shell.folders %}
+      {{ item("folder:" ~ f.id, f.name, "/mail?folder=box:" ~ f.id, "folder", f.unseen, false, 0, "move:" ~ f.id) }}
+      {% endfor %}
+    </div>
+
+    {# Labels as a separate group: an email lies in a folder and can still
+       carry any number of labels. Mixing them into one list would
+       lie about how mail works. #}
+    {% if shell.labels %}
+    <div class="nav">
+      <span class="nav__caption caps">{{ t.labels_title }}</span>
+      {% for label in shell.labels %}
+      {{ item("label:" ~ label.id, label.name, "/mail?folder=label:" ~ label.id, "", label.count, false, label.tone, "label:" ~ label.id) }}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# Saved searches. These are not folders: emails are not moved anywhere,
+       the question itself lives here, and the answer is computed anew every time. #}
+    {% if shell.searches %}
+    <div class="nav">
+      <span class="nav__caption caps">{{ t.search_saved }}</span>
+      {% for s in shell.searches %}
+      {{ item("saved:" ~ s.id, s.name, "/mail?" ~ s.query, "bookmark") }}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {# Mailboxes. A click narrows the inbox to one: in a unified list of forty
+       mailboxes this is the main way not to drown. #}
+    {% if shell.accounts | length > 1 %}
+    <div class="nav">
+      <span class="nav__caption caps">{{ t.section_accounts }}</span>
+      {% for account in shell.accounts %}
+      {{ item("account:" ~ account.id, account.label, "/mail?box_id=" ~ account.id, "", account.unread, false, account.tone) }}
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="nav">
+      <span class="nav__caption caps">{{ t.section_tools }}</span>
+      {{ item("contacts", t.contacts_title, "/contacts", "users") }}
+      {{ item("subscriptions", t.subs_title, "/subscriptions", "mail-off") }}
+      {{ item("calendar", t.cal_title, "/calendar", "calendar") }}
+      {{ item("mailings", t.mailing_title, "/mailings", "mails") }}
+      {{ item("outreach", t.outreach_title, "/outreach", "megaphone") }}
+      {{ item("delivery", t.delivery_title, "/delivery", "shield") }}
+      {{ item("analytics", t.stats_title, "/analytics", "chart") }}
+      {# Agents over MCP. The number is agents' emails waiting for approval:
+         bold, because they will not go without a person. #}
+      {{ item("agents", t.agents_title, "/agents", "spark", shell.agents_waiting, shell.agents_waiting > 0) }}
+      {# The console only for whoever is responsible for the installation. #}
+      {% if shell.is_admin %}
+      {{ item("admin", t.admin_title, "/admin", "database") }}
+      {% if shell.vendor %}{{ item("licenses", t.licenses_title, "/licenses", "key") }}{% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  {# Minimised emails: unfinished, set aside for a minute. Which emails
+     are in view is remembered by the browser, so the script draws the list. #}
+  <div class="dock" data-dock hidden>
+    <span class="nav__caption caps">{{ t.dock_title }}</span>
+    <div class="dock__list" data-dock-list></div>
+  </div>
+
+  {% if shell.demo %}<p class="rail__demo" data-demo>{{ t.demo_note }}</p>{% endif %}
+  <div class="rail__foot">
+    <a class="rail__user" href="/settings">
+      {{ ui.avatar(shell.user_initial, shell.user_tone, ("/avatar/" ~ shell.avatar) if shell.avatar else "", "sm") }}
+      <span class="truncate">{{ shell.user_name }}</span>
+    </a>
+    {{ ui.icon_link("/settings", "settings", t.settings, "btn--sm" ~ (" is-on" if shell.active == "settings" else ""), "top") }}
+    {# Signing out also erases what was saved for offline work: on a shared
+       machine the next person must not pull someone else's emails out of the
+       browser cache. The shared script does it, via `data-logout`. #}
+    <form method="post" action="/logout" data-logout>
+      {{ ui.icon_button("logout", t.logout, "", "btn--sm", "top") }}
+    </form>
+  </div>
+</nav>

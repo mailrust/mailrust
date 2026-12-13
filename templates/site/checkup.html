@@ -1,0 +1,117 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══ The answer of a free check (/tools/…) ═════════════════════════════════════
+   Under the first frame of a tool page, once a domain was asked about. `check` is
+   { domain, selector, error, report }; `report` is `checkup::Report`. First the
+   verdicts, worst first (the page's own subject before the rest), then the records
+   themselves, the page's subject first. Words: `checkup` by verdict code, [title, text]
+   with {value}; `checkup_*` for the labels. #}
+{% set r = check.report %}
+<section class="frame section check" id="result" aria-labelledby="result-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    <p class="kicker"><span class="kicker__n">00</span><span>{{ w.checkup_kicker }}</span></p>
+    {% if not r %}
+    <h2 class="check__domain" id="result-title">{{ check.domain }}</h2>
+    <p class="check__error">{{ w.checkup_err[check.error] }}</p>
+    {% else %}
+    <div class="check__top">
+      <h2 class="check__domain" id="result-title">{{ r.domain }}</h2>
+      <p class="check__tally">
+        <span class="check__count check__count--bad"><b>{{ r.counts[2] }}</b> {{ w.checkup_tally[2] }}</span>
+        <span class="check__count check__count--warn"><b>{{ r.counts[1] }}</b> {{ w.checkup_tally[1] }}</span>
+        <span class="check__count check__count--ok"><b>{{ r.counts[0] }}</b> {{ w.checkup_tally[0] }}</span>
+      </p>
+    </div>
+
+    <ul class="verdicts">
+      {% for f in r.findings %}
+      {% set t = w.checkup[f.code] %}
+      <li class="verdict verdict--{{ f.level }}">
+        <span class="verdict__mark" aria-hidden="true"></span>
+        <span class="verdict__level">{{ w.checkup_levels[f.level] }}</span>
+        <strong class="verdict__title">{{ t[0] | replace("{value}", f.value) }}</strong>
+        <span class="verdict__text">{{ t[1] | replace("{value}", f.value) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% set orders = {
+      "spf": ["spf", "dmarc", "dkim", "mx", "more"],
+      "dkim": ["dkim", "spf", "dmarc", "mx", "more"],
+      "dmarc": ["dmarc", "spf", "dkim", "mx", "more"],
+      "mx": ["mx", "spf", "dmarc", "dkim", "more"],
+      "blacklist": ["lists", "mx", "spf", "dmarc", "dkim"],
+      "all": ["mx", "spf", "dkim", "dmarc", "lists", "more"],
+    } %}
+    <div class="records">
+      {% for part in orders[page.tool] %}
+      {% if part == "mx" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.mx }}</h3>
+        {% if r.mx %}
+        <table class="record__table">
+          <thead><tr><th scope="col">{{ w.checkup_cols.pref }}</th><th scope="col">{{ w.checkup_cols.host }}</th><th scope="col">{{ w.checkup_cols.ips }}</th></tr></thead>
+          <tbody>
+            {% for m in r.mx %}<tr><td>{{ m.pref }}</td><td>{{ m.host }}</td><td>{{ m.ips | join(", ") or "·" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.checkup_none }}</p>{% endif %}
+      </div>
+      {% elif part == "spf" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.spf }}{% if r.spf %}<span class="record__aside">{{ w.checkup_lookups | replace("{value}", r.spf_lookups) }}</span>{% endif %}</h3>
+        {% for line in r.spf %}<code class="record__raw">{{ line }}</code>{% else %}<p class="record__none">{{ w.checkup_none }}</p>{% endfor %}
+      </div>
+      {% elif part == "dmarc" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.dmarc }}</h3>
+        {% if r.dmarc %}
+        <code class="record__raw">{{ r.dmarc }}</code>
+        <table class="record__table">
+          <tbody>
+            {% for tag in r.dmarc_tags %}<tr><th scope="row">{{ tag[0] }}</th><td>{{ tag[1] }}</td><td>{{ w.checkup_tags[tag[0]] or "" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.checkup_none }}</p>{% endif %}
+      </div>
+      {% elif part == "dkim" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.dkim }}{% if not r.selector %}<span class="record__aside">{{ w.checkup_common }}</span>{% endif %}</h3>
+        {% for key in r.dkim %}
+        <p class="record__label">{{ key.selector }}._domainkey.{{ r.domain }}</p>
+        <code class="record__raw record__raw--key">{{ key.record }}</code>
+        {% else %}<p class="record__none">{{ w.checkup_none_dkim }}</p>{% endfor %}
+      </div>
+      {% elif part == "lists" and r.deep %}
+      <div class="record record--wide">
+        <h3 class="record__name">{{ w.checkup_parts.lists }}</h3>
+        {% for a in r.addresses %}
+        <p class="record__label">{{ a.ip }}<span class="record__aside">{{ a.ptr or w.checkup_no_ptr }}</span></p>
+        <ul class="lists">
+          {% for l in a.lists %}<li class="lists__item lists__item--{{ l.verdict }}"><a href="{{ l.about }}" rel="nofollow noopener" target="_blank">{{ l.name }}</a><span>{{ w.checkup_verdicts[l.verdict] }}</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="record__none">{{ w.checkup_no_addresses }}</p>{% endfor %}
+        <p class="record__label">{{ r.domain }}</p>
+        <ul class="lists">
+          {% for l in r.domain_lists %}<li class="lists__item lists__item--{{ l.verdict }}"><a href="{{ l.about }}" rel="nofollow noopener" target="_blank">{{ l.name }}</a><span>{{ w.checkup_verdicts[l.verdict] }}</span></li>{% endfor %}
+        </ul>
+        <p class="record__note">{{ w.checkup_unknown_note }}</p>
+      </div>
+      {% elif part == "more" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.more }}</h3>
+        <table class="record__table">
+          <tbody>
+            <tr><th scope="row">MTA-STS</th><td>{{ w.checkup_yes if r.mta_sts else w.checkup_no }}</td></tr>
+            <tr><th scope="row">TLS-RPT</th><td>{{ w.checkup_yes if r.tls_rpt else w.checkup_no }}</td></tr>
+            <tr><th scope="row">BIMI</th><td>{{ w.checkup_yes if r.bimi else w.checkup_no }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <p class="record__note">{{ w.checkup_cached }}</p>
+    {% endif %}
+  </div>
+</section>

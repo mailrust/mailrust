@@ -1,0 +1,328 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   The reading layer: a separate piece of the page.
+
+   It is drawn both inside the page and on its own: when an email is opened,
+   the browser fetches only it and puts it in place of the previous one. A full
+   reload for an email is an extra round trip to the server, and the server may
+   stand on another continent.
+
+   The panel slides over the list and does not move it; when expanded it
+   takes everything except the sidebar.
+   ═══════════════════════════════════════════════════════════════════ #}
+{% import "components.html" as ui %}
+{% import "mailparts.html" as mp %}
+
+{# There is an email: the panel shows it, even while a reply to it is being written:
+   the editor stands under the conversation, not instead of it. The editor takes
+   the whole panel only when there is nothing to reply to: a new email,
+   a draft without an email. The third case is a request for the reply form alone: the email
+   is already on screen, and the page puts the form under it by itself. #}
+{% if only_composer and composer %}
+{% include "composer.html" %}
+{% elif open %}
+<aside class="reader" aria-label="{{ open.subject }}" data-reader data-kind="letter" data-message="{{ open.id }}">
+  <article class="letter">
+    {# The actions always hang above the email instead of appearing on selection:
+       when going through mail, people reach for them on every email. On the left: close and
+       what takes the email away; next, what marks it; on the right,
+       the rare ones and the panel size. #}
+    <form class="letter__bar" id="letter-tools" method="post" action="/messages/action" data-live>
+      <input type="hidden" name="id" value="{{ open.id }}">
+      <input type="hidden" name="back" value="{{ here }}">
+      <input type="hidden" name="detail" value="" data-detail>
+      {# The action comes from an open email: by it the server decides whether to open
+         the neighbouring one next (the "after an email" setting). #}
+      <input type="hidden" name="open" value="1">
+
+      {{ ui.icon_link(here, "close", t.reader_close, "", "left", 'data-close') }}
+      <span class="strip__sep" aria-hidden="true"></span>
+
+      {{ ui.icon_button("archive", t.bulk_archive, "archive") }}
+      {% if open.in_junk %}
+      {{ ui.icon_button("inbox", t.bulk_not_spam, "not-spam") }}
+      {% else %}
+      {{ ui.icon_button("spam", t.bulk_spam, "spam") }}
+      {% endif %}
+      {% if in_trash %}
+      <button class="btn btn--icon btn--danger" type="submit" name="action" value="purge"
+              data-tip="{{ t.bulk_purge }}" aria-label="{{ t.bulk_purge }}"
+              data-confirm="{{ t.bulk_purge_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">{{ ui.icon("trash") }}</button>
+      {% else %}
+      {{ ui.icon_button("trash", t.bulk_trash, "trash", "btn--danger") }}
+      {% endif %}
+
+      <span class="strip__sep" aria-hidden="true"></span>
+
+      {{ ui.icon_button("mail", t.bulk_unread, "unread") }}
+      {% if open.flagged %}
+      {{ ui.icon_button("flag", t.bulk_unflag, "unflag", "is-on") }}
+      {% else %}
+      {{ ui.icon_button("flag", t.bulk_flag, "flag") }}
+      {% endif %}
+      {# Snooze right from the email: the decision "I'll come back to this later"
+         is made while reading, not in the list. #}
+      {% if open.snoozed %}
+      {{ ui.icon_button("undo", t.snooze_return, "unsnooze") }}
+      {% else %}
+      {{ mp.snooze_menu(t, "letter-tools", "btn btn--icon") }}
+      {% endif %}
+      {{ mp.label_menu(labels, t, "letter-tools", "btn btn--icon") }}
+      {{ mp.move_menu(folders, t, "letter-tools", "btn btn--icon") }}
+      {# A shared mailbox: one person takes the email on, so that it is not
+         answered by two and ignored by everyone. It can be assigned to someone who
+         may reply from the mailbox.
+
+         On a phone the eleventh button does not fit in the bar: there the same
+         items stand first in the "more" menu. #}
+      {% if team.on and team.can_assign %}
+      <div class="wide-only">
+      {% call ui.menu("user", t.team_assign, "", "btn btn--icon") %}
+        {% for mate in team.mates %}
+        {{ ui.menu_action("assign", mate.id, t.team_take if mate.me else mate.login, "letter-tools", 0, "user") }}
+        {% endfor %}
+        {% if team.assignee %}
+        <div class="pop__sep"></div>
+        {{ ui.menu_action("unassign", "", t.team_unassign, "letter-tools", 0, "close") }}
+        {% endif %}
+      {% endcall %}
+      </div>
+      {% endif %}
+
+      <span class="letter__bar-tail">
+        {% call ui.menu("more", t.letter_more, "", "btn btn--icon", "right") %}
+          {% if team.on and team.can_assign %}
+          <div class="narrow-only" data-team-assign>
+            {% for mate in team.mates %}
+            {{ ui.menu_action("assign", mate.id, t.team_take if mate.me else (t.team_assign_to ~ " " ~ mate.login), "letter-tools", 0, "user") }}
+            {% endfor %}
+            {% if team.assignee %}
+            {{ ui.menu_action("unassign", "", t.team_unassign, "letter-tools", 0, "close") }}
+            {% endif %}
+            <div class="pop__sep"></div>
+          </div>
+          {% endif %}
+          {# An email that needs something done goes to tasks in one
+             click: the task's words are its subject; the due date and your own words are set
+             later, on the card or in the task list. #}
+          <button class="pop__item" type="submit" formaction="/tasks" name="action" value="from-letter" data-task-add>
+            {{ ui.icon("check") }}<span>{{ t.task_from_letter }}</span>
+          </button>
+          <div class="pop__sep"></div>
+          {{ ui.menu_link("/message/" ~ open.id ~ "/print", t.letter_print, "print", false, 'target="_blank" rel="noopener"') }}
+          {{ ui.menu_link("/message/" ~ open.id ~ "/raw", t.letter_eml, "download", false, 'download') }}
+          {{ ui.menu_link("/message/" ~ open.id ~ "/raw?view=1", t.letter_source_view, "file", false, 'target="_blank" rel="noopener"') }}
+          {# A laid-out email can be read without its layout, in our
+             font and our theme: sometimes the layout gets in the way. #}
+          {% if open.designed %}
+          {% if open.plain %}
+          {{ ui.menu_link(here_open ~ "id=" ~ open.id, t.letter_view_designed, "image", false, 'data-row-link') }}
+          {% else %}
+          {{ ui.menu_link(here_open ~ "id=" ~ open.id ~ "&plain=1", t.letter_view_plain, "file", false, 'data-row-link') }}
+          {% endif %}
+          {% endif %}
+          {# What to do with the sender: find them in the address book, make a rule
+             for them, stop receiving their emails. #}
+          <div class="pop__sep"></div>
+          {{ ui.menu_link("/contacts?q=" ~ open.from_link, t.letter_in_book, "users") }}
+          {{ ui.menu_link("/settings?rule_from=" ~ open.from_link ~ "#rule-form", t.letter_make_rule, "funnel") }}
+          {% if open.unsubscribe %}
+          {% if open.unsubscribe_kind == "link" %}
+          {{ ui.menu_link(open.unsubscribe_url, t.unsub_site, "mail-off", false, 'target="_blank" rel="noopener noreferrer nofollow"') }}
+          {% else %}
+          <button class="pop__item" type="submit" formaction="/message/{{ open.id }}/unsubscribe">
+            {{ ui.icon("mail-off") }}<span>{{ t.unsubscribe }}</span>
+          </button>
+          {% endif %}
+          {% endif %}
+          {% if open.can_block and not open.blocked %}
+          <button class="pop__item pop__item--danger" type="submit" formaction="/message/{{ open.id }}/block"
+                  data-confirm="{{ t.letter_block_confirm }}" data-confirm-yes="{{ t.letter_block_yes }}">
+            {{ ui.icon("spam") }}<span>{{ t.letter_block }}</span>
+          </button>
+          {% endif %}
+          {# A conversation you are on but do not take part in: its new
+             emails no longer land in the inbox. #}
+          <div class="pop__sep"></div>
+          {% if open.muted %}
+          <button class="pop__item" type="submit" formaction="/messages/mute" name="mode" value="off">
+            {{ ui.icon("bell") }}<span>{{ t.unmute }}</span>
+          </button>
+          {% else %}
+          <button class="pop__item" type="submit" formaction="/messages/mute">
+            {{ ui.icon("bell-off") }}<span>{{ t.mute }}</span>
+          </button>
+          {% endif %}
+          {# Which inbox tab this sender's emails belong on.
+             The tab is assigned by a rule based on the email headers, and it
+             makes mistakes; the person's word wins and lasts for good. #}
+          {% if open.can_block and look.tabs == "on" %}
+          <div class="pop__sep"></div>
+          <p class="pop__caption caps">{{ t.kind_move }}</p>
+          {% for key in ["people", "news", "auto"] %}
+          <button class="pop__item{% if open.kind == key %} is-on{% endif %}" type="submit"
+                  formaction="/messages/kind" name="kind" value="{{ key }}">
+            <span>{{ t["kind_" ~ key] }}</span>{{ ui.icon("check", "pop__tick") }}
+          </button>
+          {% endfor %}
+          {% endif %}
+        {% endcall %}
+
+        {{ mp.reader_mode(look, t) }}
+      </span>
+    </form>
+
+    <div class="letter__scroll" data-letter-scroll>
+      <header class="letter__head">
+        <h1 class="letter__subject">{{ open.subject }}</h1>
+
+        {% if open.labels or open.snoozed or open.muted or (team.on and team.assignee) or tasks %}
+        <div class="cluster gap-2">
+          {# What has been promised on this email. The checkbox means "done", the words lead
+             to the task in the list: the due date and the note are there. A done item stays here
+             for another day: you can see it was ticked, and change your mind. #}
+          {% for task in tasks %}
+          <form class="chip chip--task{% if task.done %} is-done{% endif %}{% if task.late %} is-late{% endif %}" method="post" action="/tasks" data-live data-task="{{ task.id }}">
+            <input type="hidden" name="id" value="{{ task.id }}">
+            <input type="hidden" name="back" value="{{ here_open }}id={{ open.id }}">
+            <button class="chip__hit" type="submit" name="action" value="{{ 'undone' if task.done else 'done' }}"
+                    aria-label="{{ t.task_undo_done if task.done else t.task_mark_done }}: {{ task.title }}"><span class="chip__check">{{ ui.icon("check", "icon--sm") }}</span></button>
+            <a class="truncate" href="/tasks?open={{ task.id }}">{{ task.title }}</a>
+            {% if task.due and not task.done %}<span class="chip__due nowrap">{{ task.due }}</span>{% endif %}
+          </form>
+          {% endfor %}
+          {# Who took the email. The cross releases it, for someone who may
+             assign. #}
+          {% if team.on and team.assignee %}
+          <span class="chip{% if team.assignee.me %} chip--mine{% endif %}" data-assignee="{{ team.assignee.id }}">
+            {{ ui.icon("user", "icon--sm") }}
+            <span class="truncate">{% if team.assignee.me %}{{ t.team_assigned_me }}{% else %}{{ t.team_assigned_to }} {{ team.assignee.login }}{% endif %}</span>
+            {% if team.can_assign %}
+            <button class="chip__drop" type="submit" form="letter-tools" name="action" value="unassign"
+                    aria-label="{{ t.team_unassign }}">{{ ui.icon("close", "icon--sm") }}</button>
+            {% endif %}
+          </span>
+          {% endif %}
+          {# A label is removed right here, with a cross: a separate "remove
+             label" menu would double the list for the sake of a rare action. #}
+          {% for label in open.labels %}
+          <span class="chip tone-{{ label.tone }}">
+            <span class="dot" aria-hidden="true"></span><span>{{ label.name }}</span>
+            <button class="chip__drop" type="submit" form="letter-tools" name="action" value="unlabel"
+                    data-detail-value="{{ label.id }}" data-detail-form="letter-tools"
+                    aria-label="{{ t.label_remove }}: {{ label.name }}">{{ ui.icon("close", "icon--sm") }}</button>
+          </span>
+          {% endfor %}
+          {% if open.snoozed %}
+          <span class="chip">{{ ui.icon("clock", "icon--sm") }}<span>{{ t.snooze_until }} {{ open.snoozed }}</span></span>
+          {% endif %}
+          {# An ignored conversation: shows why its emails do not arrive
+             in the inbox, and is removed right here. #}
+          {% if open.muted %}
+          <span class="chip">
+            {{ ui.icon("bell-off", "icon--sm") }}<span>{{ t.muted }}</span>
+            <button class="chip__drop" type="submit" form="letter-tools" formaction="/messages/mute"
+                    name="mode" value="off" aria-label="{{ t.unmute }}">{{ ui.icon("close", "icon--sm") }}</button>
+          </span>
+          {% endif %}
+        </div>
+        {% endif %}
+      </header>
+
+      {# A shared mailbox: someone on the team is already replying to this email. The line
+         is kept by the script, which asks every ten seconds; the server remembers
+         the person replying for half a minute. #}
+      {% if team.on and team.shared %}
+      <div class="letter__presence" data-presence="{{ open.id }}"{% if not team.replying %} hidden{% endif %}>
+        {{ ui.notice((t.team_replying_many if team.replying | length > 1 else t.team_replying_one) | replace("{name}", team.replying | join(", ")), "warn", "pen") }}
+      </div>
+      {% endif %}
+
+      {# The whole conversation, from old emails to new. The panel's email
+         and what has not been read yet are expanded; the rest are lines. #}
+      {% set alone = talk | length < 2 %}
+      <ol class="talk{% if alone %} talk--alone{% endif %}" data-talk>
+        {% for item in talk %}{% include "talkitem.html" %}{% endfor %}
+      </ol>
+
+      {# The reply is written right here, under the email: it stays in sight.
+         The empty space waits for the editor: the page puts it here without
+         redrawing the email. #}
+      <div class="letter__reply" data-reply-slot>
+        {% if composer %}{% include "composer.html" %}{% endif %}
+      </div>
+
+      {# Your own note on an email: "waiting for the invoice by Friday". Stored with us and
+         goes nowhere. #}
+      <details class="fold letter__note"{% if open.note %} open{% endif %}>
+        <summary class="fold__head">
+          {{ ui.icon("chevron-right") }}<span>{{ t.note_title }}</span>
+          {% if open.note %}<span class="muted truncate">{{ open.note[:60] }}</span>{% endif %}
+        </summary>
+        <form class="fold__body stack gap-2" method="post" action="/message/{{ open.id }}/note" data-live>
+          <input type="hidden" name="back" value="{{ here_open }}id={{ open.id }}">
+          <textarea class="input input--area" name="note" rows="2" placeholder="{{ t.note_hint }}"
+                    aria-label="{{ t.note_title }}">{{ open.note }}</textarea>
+          <div><button class="btn btn--outline btn--sm" type="submit">{{ t.settings_save }}</button></div>
+        </form>
+      </details>
+
+      {# Discussion among the team: notes in the margins of an email. Not sent to
+         the addressee: it is not a reply but a conversation of those who have access to the mailbox. #}
+      {% if team.on %}
+      <details class="fold letter__note" data-team-talk{% if team.comments %} open{% endif %}>
+        <summary class="fold__head">
+          {{ ui.icon("chevron-right") }}<span>{{ t.team_talk }}</span>
+          {% if team.comments %}<span class="count">{{ team.comments | length }}</span>{% endif %}
+        </summary>
+        <div class="fold__body stack gap-3">
+          {% if team.comments %}
+          <ol class="notes">
+            {% for c in team.comments %}
+            <li class="notes__item" data-comment="{{ c.id }}">
+              <div class="notes__head">
+                <span class="notes__who">{{ c.author }}</span>
+                <time class="muted" title="{{ c.when_full }}">{{ c.when }}</time>
+                {% if c.mine %}
+                <form method="post" action="/message/{{ open.id }}/comment" data-live>
+                  <input type="hidden" name="back" value="{{ here_open }}id={{ open.id }}">
+                  <input type="hidden" name="drop" value="{{ c.id }}">
+                  {{ ui.icon_button("trash", t.team_comment_drop, "", "btn--sm", "left") }}
+                </form>
+                {% endif %}
+              </div>
+              <p class="notes__text">{{ c.body }}</p>
+            </li>
+            {% endfor %}
+          </ol>
+          {% endif %}
+          <form class="stack gap-2" method="post" action="/message/{{ open.id }}/comment" data-live>
+            <input type="hidden" name="back" value="{{ here_open }}id={{ open.id }}">
+            <textarea class="input input--area" name="body" rows="2" placeholder="{{ t.team_comment_hint }}"
+                      aria-label="{{ t.team_talk }}" required></textarea>
+            <div class="cluster gap-2">
+              <button class="btn btn--outline btn--sm" type="submit">{{ t.team_comment_add }}</button>
+              <span class="section__hint">{{ t.team_talk_hint }}</span>
+            </div>
+          </form>
+        </div>
+      </details>
+      {% endif %}
+    </div>
+
+    <footer class="letter__foot" data-reply-buttons{% if composer %} hidden{% endif %}>
+      <a class="btn btn--primary" href="/mail?compose=reply&id={{ open.id }}" data-row-link>{{ ui.icon("reply") }}<span>{{ t.reply }}</span></a>
+      <a class="btn btn--outline" href="/mail?compose=reply-all&id={{ open.id }}" data-row-link>{{ ui.icon("reply-all") }}<span>{{ t.reply_all }}</span></a>
+      <a class="btn btn--outline" href="/mail?compose=forward&id={{ open.id }}" data-row-link>{{ ui.icon("forward") }}<span>{{ t.forward }}</span></a>
+      {# Forward the email whole, not as a retelling: with headers, signatures
+         and attachments, the very things it is forwarded for. #}
+      {{ ui.icon_link("/mail?compose=forward-raw&id=" ~ open.id, "clip", t.compose_forward_raw, "btn--outline", "top", 'data-row-link') }}
+    </footer>
+  </article>
+</aside>
+
+{% elif composer %}
+<aside class="reader" aria-label="{{ composer.title }}" data-reader data-kind="composer">
+  {% include "composer.html" %}
+</aside>
+{% endif %}

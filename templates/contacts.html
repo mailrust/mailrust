@@ -1,0 +1,345 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.contacts_title }} — {{ t.app_name }}{% endblock %}
+
+{# A shared directory row: the same for an entry that can be
+   opened and for one nobody wrote anything about by hand. #}
+{% macro shared_head(p, t) %}
+{{ ui.avatar(p.initial, p.tone, "", "sm") }}
+<span class="book__name">{{ p.title }}</span>
+<span class="book__addr">{{ p.addr }}</span>
+<span class="book__org">{{ p.company }}</span>
+<span class="book__meta">{{ p.mark }}</span>
+<span class="book__last"></span>
+<span class="book__acts">
+  {{ ui.icon_link(p.write, "pen", t.compose, "btn--sm", "left") }}
+  {{ ui.icon_link(p.find, "mail", t.book_letters, "btn--sm", "left") }}
+</span>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Address book.
+
+   The same frame as the mail: a header with search, a filter bar, a list.
+   People are looked up to write to them or find a thread, so both
+   buttons are right in the row. A row opens into an edit form in
+   place: four fields do not need a separate screen.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main main--mail">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.contacts_title }}</h1>
+        <span class="topbar__meta">{{ count_line }}</span>
+      </div>
+
+      <div class="topbar__tools">
+        {# Search stays within the same filter and order: people usually search
+           "among their own", not anew across the whole book. #}
+        <form class="search" method="get" action="/contacts" role="search" data-live>
+          {% if show in ["written", "own", "shared"] %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+          {% if sort != "name" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+          <div class="search__bar">
+            {{ ui.icon("search") }}
+            <input class="search__input" type="search" name="q" value="{{ query }}"
+                   placeholder="{{ t.book_search }}" autocomplete="off" spellcheck="false"
+                   aria-label="{{ t.book_search }}" data-search-input
+                   data-placeholder-short="{{ t.search_short }}">
+            {% if searching %}
+            {{ ui.icon_link(clear, "close", t.search_close, "btn--sm") }}
+            {% else %}
+            <kbd class="kbd" aria-hidden="true">/</kbd>
+            {% endif %}
+          </div>
+        </form>
+
+        {# vCards: take the book with you or bring someone else's. On the
+           Shared tab this is the shared directory: anyone can download it, while
+           filling it from a file and deciding whether to show one's people is for the administrator. #}
+        {% call ui.menu("more", t.book_cards, "", "btn btn--icon", "right pad", "right") %}
+          <div class="form meetform">
+            <a class="btn btn--outline" href="/contacts.vcf{% if shared_open %}?shared=1{% endif %}">{{ ui.icon("download") }}<span>{{ t.contacts_export }}</span></a>
+            {% if not shared_open or is_admin %}
+            <form class="form" method="post" action="/contacts/import" enctype="multipart/form-data" data-live>
+              {% if shared_open %}<input type="hidden" name="shared" value="1">{% endif %}
+              {{ ui.file_pick("file", t.contacts_pick, ".vcf,text/vcard", false, true) }}
+              <button class="btn btn--outline" type="submit">{{ t.contacts_import }}</button>
+            </form>
+            {% endif %}
+            {% if shared_open and is_admin %}
+            <form class="form" method="post" action="/contacts/staff" data-live data-shared-staff>
+              {{ ui.switch("on", "1", t.book_staff_switch, staff_on) }}
+              <button class="btn btn--outline" type="submit">{{ t.settings_save }}</button>
+            </form>
+            {% endif %}
+          </div>
+        {% endcall %}
+
+        {% call ui.menu("plus", t.book_new, t.book_new, "btn btn--primary", "right pad", "right") %}
+          <form class="form meetform" method="post" action="/contacts/save" data-live>
+            <input type="hidden" name="back" value="{{ here }}">
+            {{ ui.field(t.book_email, "email", "", "email", "olga@example.com", "", true, false, "off", true) }}
+            {{ ui.field(t.book_name, "name") }}
+            {{ ui.field(t.book_company, "company") }}
+            {{ ui.area(t.book_notes, "notes", "", 2) }}
+            {# "For everyone": the entry goes into the shared directory. On the
+               Shared tab the box is already ticked: that is what one came there to add. #}
+            {{ ui.check("shared", "1", t.book_share_all, shared_open) }}
+            <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.book_create }}</button></div>
+          </form>
+        {% endcall %}
+      </div>
+    </header>
+
+    {# The bar is also the form for acting on the selected rows, as with emails:
+       the checkboxes live in the list and are tied to it by the form attribute. #}
+    <form class="strip" id="bulk" method="post" action="{% if shared_open %}/contacts/shared/delete{% else %}/contacts/delete{% endif %}" data-bulk data-live>
+      <input type="hidden" name="back" value="{{ here }}">
+
+      {% if not groups_open %}
+      <label class="tick strip__all" data-tip="{{ t.bulk_all }}" data-tip-side="left">
+        <input type="checkbox" data-select-all aria-label="{{ t.bulk_all }}">
+        <span class="tick__box" aria-hidden="true"></span>
+      </label>
+      {% endif %}
+
+      <div class="strip__idle">
+        {# Five tabs do not fit a narrow screen: the row scrolls with a finger,
+           like the inbox tabs, and the open tab stays in view. #}
+        <nav class="tabs tabs--kinds">
+          {% for tab in tabs %}
+          <a class="tab{% if tab.on %} is-on{% endif %}" href="{{ tab.href }}">{{ tab.label }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+
+      <div class="strip__acts">
+        <span class="strip__count"><span data-selected-count>0</span> <span class="wide-only">{{ t.bulk_selected | lower }}</span></span>
+        {# No "are you sure?": removed ones can be brought back: a row with an
+           "undo" button appears right after. #}
+        <button class="btn btn--sm btn--danger" type="submit">
+          {{ ui.icon("trash") }}<span>{{ t.book_remove }}</span>
+        </button>
+      </div>
+
+      {% if not groups_open %}
+      <div class="strip__tail">
+        {# The directory is ordered by name: there is no one to count emails with in it. #}
+        {% if not shared_open %}
+        {% call ui.menu("sort", t.sort_by, t["book_sort_" ~ sort], "btn btn--sm", "right", "right") %}
+          {% for s in sorts %}
+          {{ ui.menu_link(s.href, t["book_sort_" ~ s.key], "", s.on) }}
+          {% endfor %}
+        {% endcall %}
+        {% endif %}
+        {{ ui.pager(page, pages, page_base, has_prev, has_next, t) }}
+      </div>
+      {% endif %}
+    </form>
+
+    {% if groups_open %}
+    {# ── Groups ──────────────────────────────────────────────────────
+       A group is a name for a list of addresses: typed into the To field, it
+       fills in everyone at once. #}
+    <div class="page">
+      <div class="page__body page__body--form">
+        <section class="section">
+          <header class="section__head">
+            <h2 class="section__title">{{ t.groups_title }}</h2>
+            <p class="section__hint">{{ t.groups_hint }}</p>
+          </header>
+          <div class="section__body">
+        <div class="folds">
+          {% for g in groups %}
+          <details class="fold">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span class="truncate">{{ g.name }}</span><span class="count">{{ g.count }}</span>
+            </summary>
+            <div class="fold__body stack gap-3">
+              <form class="form" method="post" action="/contacts/group" data-live>
+                <input type="hidden" name="action" value="put">
+                {{ ui.field(t.groups_name, "name", g.name) }}
+                {{ ui.area(t.groups_emails, "emails", g.emails, 3) }}
+                <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.settings_save }}</button></div>
+              </form>
+              <form method="post" action="/contacts/group" data-live>
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ g.id }}">
+                <button class="btn btn--danger btn--sm" type="submit">{{ ui.icon("trash") }}<span>{{ t.action_delete }}</span></button>
+              </form>
+            </div>
+          </details>
+          {% endfor %}
+          <details class="fold"{% if not groups %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.groups_add }}</span></summary>
+            <form class="fold__body form" method="post" action="/contacts/group" data-live>
+              <input type="hidden" name="action" value="put">
+              {{ ui.field(t.groups_name, "name", "", "text", "", "", true) }}
+              {{ ui.area(t.groups_emails, "emails", "", 2, "olga@example.com, max@example.com") }}
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.groups_add }}</button></div>
+            </form>
+          </details>
+        </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    {% elif shared_open %}
+    {# ── Shared ───────────────────────────────────────────────────────
+       A directory for everyone: our people with their mailbox addresses, shared mailboxes and
+       what was added by hand. A checkbox only on entries the
+       person may remove: their own and, for the administrator, any. #}
+    <ol class="book" data-book data-shared>
+      {% if found_line %}<li class="day">{{ found_line }}</li>{% endif %}
+
+      {% for p in folk %}
+      <li class="book__item" data-shared-entry="{{ p.email }}">
+        {% if p.editable %}
+        <label class="tick">
+          <input type="checkbox" name="id" value="{{ p.id }}" form="bulk" data-row-check aria-label="{{ p.title }}">
+          <span class="tick__box" aria-hidden="true"></span>
+        </label>
+        {% endif %}
+        {% if p.written %}
+        <details class="book__fold"{% if p.open %} open{% endif %}>
+          <summary class="book__head">{{ shared_head(p, t) }}</summary>
+          <div class="book__body">
+          {% if p.editable %}
+          <form class="form" method="post" action="/contacts/shared/save" data-live>
+            <input type="hidden" name="id" value="{{ p.id }}">
+            <input type="hidden" name="back" value="{{ here }}">
+            {# One of our people's name is their own: an entry about them
+               adds only the workplace and a note. #}
+            {% if p.staff %}
+            {{ ui.field(t.book_email, "email", p.email, "email", "", "", true) }}
+            {% else %}
+            <div class="form__row">
+              {{ ui.field(t.book_name, "name", p.name) }}
+              {{ ui.field(t.book_email, "email", p.email, "email", "", "", true) }}
+            </div>
+            {% endif %}
+            {{ ui.field(t.book_company, "company", p.company) }}
+            {{ ui.area(t.book_notes, "notes", p.notes, 2) }}
+            <div class="form__foot">
+              <button class="btn btn--primary" type="submit">{{ t.settings_save }}</button>
+              <button class="btn btn--danger" type="submit" formaction="/contacts/shared/delete" formnovalidate>
+                {{ ui.icon("trash") }}<span>{{ t.book_remove }}</span>
+              </button>
+            </div>
+          </form>
+          {% else %}
+          {# Someone else's entry: read the note and find out whom to ask about a correction. #}
+          <div class="book__facts">
+            {% if p.notes %}<p class="book__text">{{ p.notes }}</p>{% endif %}
+            <p class="muted">{{ t.book_keeper }} {{ p.keeper or t.book_keeper_admin }}</p>
+          </div>
+          {% endif %}
+          </div>
+        </details>
+        {% else %}
+        <div class="book__fold">
+          <div class="book__head">{{ shared_head(p, t) }}</div>
+        </div>
+        {% endif %}
+      </li>
+      {% else %}
+      <li class="book__wide">
+        {% if searching %}{{ ui.empty(t.list_empty_search, t.book_empty_search, "search") }}
+        {% else %}{{ ui.empty(t.book_shared_empty, t.book_shared_empty_hint, "users") }}{% endif %}
+      </li>
+      {% endfor %}
+
+      {% if pages > 1 %}
+      <li class="book__foot">{{ ui.pager(page, pages, page_base, has_prev, has_next, t) }}</li>
+      {% endif %}
+    </ol>
+
+    {% else %}
+    <ol class="book" data-book>
+      {% if found_line %}<li class="day">{{ found_line }}</li>{% endif %}
+
+      {% for p in people %}
+      <li class="book__item">
+        <label class="tick">
+          <input type="checkbox" name="id" value="{{ p.id }}" form="bulk" data-row-check aria-label="{{ p.title }}">
+          <span class="tick__box" aria-hidden="true"></span>
+        </label>
+        <details class="book__fold"{% if p.open %} open{% endif %}>
+          <summary class="book__head">
+            {{ ui.avatar(p.initial, p.tone, "", "sm") }}
+            <span class="book__name">{{ p.title }}</span>
+            {# The address is not written twice: without a name it already stands in its place. #}
+            <span class="book__addr">{% if p.named %}{{ p.email }}{% endif %}</span>
+            <span class="book__org">{{ p.company }}</span>
+            <span class="book__meta">{{ p.meta }}</span>
+            <span class="book__last">{{ p.last }}</span>
+            <span class="book__acts">
+              {{ ui.icon_link(p.write, "pen", t.compose, "btn--sm", "left") }}
+              {{ ui.icon_link(p.find, "mail", t.book_letters, "btn--sm", "left") }}
+            </span>
+          </summary>
+          <div class="book__body">
+          <form class="form" method="post" action="/contacts/save" data-live>
+            <input type="hidden" name="id" value="{{ p.id }}">
+            <input type="hidden" name="back" value="{{ here }}">
+            <div class="form__row">
+              {{ ui.field(t.book_name, "name", p.name) }}
+              {{ ui.field(t.book_email, "email", p.email, "email", "", "", true) }}
+            </div>
+            {{ ui.field(t.book_company, "company", p.company) }}
+            {{ ui.area(t.book_notes, "notes", p.notes, 2) }}
+            <div class="form__foot">
+              <button class="btn btn--primary" type="submit">{{ t.settings_save }}</button>
+              {# An acquaintance everyone needs is copied into the shared book:
+                 name and workplace; the note stays one's own. #}
+              <button class="btn btn--outline" type="submit" formaction="/contacts/share" formnovalidate data-share>
+                {{ ui.icon("users") }}<span>{{ t.book_share }}</span>
+              </button>
+              <button class="btn btn--danger" type="submit" formaction="/contacts/delete" formnovalidate>
+                {{ ui.icon("trash") }}<span>{{ t.book_remove }}</span>
+              </button>
+            </div>
+          </form>
+          </div>
+        </details>
+      </li>
+      {% else %}
+      <li class="book__wide">
+        {% if searching %}{{ ui.empty(t.list_empty_search, t.book_empty_search, "search") }}
+        {% else %}{{ ui.empty(t.book_empty, t.book_empty_hint, "users") }}{% endif %}
+      </li>
+      {% endfor %}
+
+      {% if pages > 1 %}
+      <li class="book__foot">{{ ui.pager(page, pages, page_base, has_prev, has_next, t) }}</li>
+      {% endif %}
+    </ol>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {# Removed a person or deleted a group: it can be brought back right away. There is no
+     question before deleting: people stop reading it the third time, while "undo"
+     is needed exactly when one made a mistake. #}
+  {% if revert %}
+  {% call ui.toast_act("/contacts/undo", revert.label, t.undo_action, t.toast_close, look.grace, revert.count, 0, "", "trash") %}
+    <input type="hidden" name="token" value="{{ revert.token }}">
+    <input type="hidden" name="back" value="{{ here }}">
+  {% endcall %}
+  {% endif %}
+
+  {% if undone == "1" %}{{ ui.toast(t.undo_done, t.toast_close, "undo") }}
+  {% elif undone == "0" %}{{ ui.toast(t.undo_expired, t.toast_close, "clock") }}{% endif %}
+
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

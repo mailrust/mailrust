@@ -1,0 +1,440 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ issue.subject if issue.subject else t.mailing_untitled }} — {{ t.app_name }}{% endblock %}
+
+{# An email block in the editor: what it is, its fields and three buttons: up, down,
+   remove. The fields have no names: one hidden field with all the
+   blocks goes to the server, built by the script. The same macro draws the templates of new
+   blocks too, in a `template` the script takes them from. #}
+{% macro block_row(b, t) %}
+<div class="block" data-block="{{ b.kind }}">
+  <div class="block__head">
+    {# The handle: drag the block by it. Arrows stay for the keyboard. #}
+    <span class="block__grip" data-block-grip aria-hidden="true">{{ ui.icon("menu") }}</span>
+    <span class="caps">{{ t["mailing_block_" ~ b.kind] }}</span>
+    <span class="block__tools">
+      {{ ui.icon_button("chevron-up", t.mailing_block_up, "", "btn--sm", "left", "button", "", "", "data-block-up") }}
+      {{ ui.icon_button("chevron-down", t.mailing_block_down, "", "btn--sm", "left", "button", "", "", "data-block-down") }}
+      {{ ui.icon_button("trash", t.mailing_block_drop, "", "btn--sm", "left", "button", "", "", "data-block-drop") }}
+    </span>
+  </div>
+  {% if b.kind == "heading" %}
+  <input class="input" type="text" value="{{ b.text }}" placeholder="{{ t.mailing_block_heading_hint }}"
+         aria-label="{{ t.mailing_block_heading }}" autocomplete="off" data-block-field="text">
+  {% elif b.kind == "text" %}
+  <textarea class="input input--area block__text" rows="5" placeholder="{{ t.mailing_block_text_hint }}"
+            aria-label="{{ t.mailing_block_text }}" data-block-field="text">{{ b.text }}</textarea>
+  {% elif b.kind == "image" %}
+  <div class="form__row form__row--bare">
+    <input class="input" type="text" value="{{ b.url }}" placeholder="{{ t.mailing_block_image_url }}"
+           aria-label="{{ t.mailing_block_image_url }}" autocomplete="off" spellcheck="false" data-block-field="url">
+    <label class="filepick" data-media>
+      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+      <span class="btn btn--outline">{{ ui.icon("upload") }}<span>{{ t.mailing_block_image_upload }}</span></span>
+    </label>
+  </div>
+  <div class="form__row">
+    <input class="input" type="text" value="{{ b.alt }}" placeholder="{{ t.mailing_block_image_alt }}"
+           aria-label="{{ t.mailing_block_image_alt }}" autocomplete="off" data-block-field="alt">
+    <input class="input" type="text" value="{{ b.link }}" placeholder="{{ t.mailing_block_image_link }}"
+           aria-label="{{ t.mailing_block_image_link }}" autocomplete="off" spellcheck="false" data-block-field="link">
+  </div>
+  {% elif b.kind == "button" %}
+  <div class="form__row">
+    <input class="input" type="text" value="{{ b.text }}" placeholder="{{ t.mailing_block_button_text }}"
+           aria-label="{{ t.mailing_block_button_text }}" autocomplete="off" data-block-field="text">
+    <input class="input" type="text" value="{{ b.url }}" placeholder="https://"
+           aria-label="{{ t.mailing_block_button_url }}" autocomplete="off" spellcheck="false" data-block-field="url">
+  </div>
+  {% elif b.kind == "quote" %}
+  <textarea class="input input--area block__text" rows="3" placeholder="{{ t.mailing_block_quote_hint }}"
+            aria-label="{{ t.mailing_block_quote }}" data-block-field="text">{{ b.text }}</textarea>
+  <input class="input" type="text" value="{{ b.by }}" placeholder="{{ t.mailing_block_quote_by }}"
+         aria-label="{{ t.mailing_block_quote_by }}" autocomplete="off" data-block-field="by">
+  {% elif b.kind == "columns" %}
+  <div class="form__row">
+    <textarea class="input input--area block__text" rows="4" placeholder="{{ t.mailing_block_columns_left }}"
+              aria-label="{{ t.mailing_block_columns_left }}" data-block-field="left">{{ b.left }}</textarea>
+    <textarea class="input input--area block__text" rows="4" placeholder="{{ t.mailing_block_columns_right }}"
+              aria-label="{{ t.mailing_block_columns_right }}" data-block-field="right">{{ b.right }}</textarea>
+  </div>
+  {% elif b.kind == "card" %}
+  <div class="form__row form__row--bare">
+    <input class="input" type="text" value="{{ b.url }}" placeholder="{{ t.mailing_block_image_url }}"
+           aria-label="{{ t.mailing_block_image_url }}" autocomplete="off" spellcheck="false" data-block-field="url">
+    <label class="filepick" data-media>
+      <input type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+      <span class="btn btn--outline">{{ ui.icon("upload") }}<span>{{ t.mailing_block_image_upload }}</span></span>
+    </label>
+  </div>
+  <input class="input" type="text" value="{{ b.title }}" placeholder="{{ t.mailing_block_card_title }}"
+         aria-label="{{ t.mailing_block_card_title }}" autocomplete="off" data-block-field="title">
+  <textarea class="input input--area block__text" rows="3" placeholder="{{ t.mailing_block_card_text }}"
+            aria-label="{{ t.mailing_block_card_text }}" data-block-field="text">{{ b.text }}</textarea>
+  <input class="input" type="text" value="{{ b.link }}" placeholder="{{ t.mailing_block_card_link }}"
+         aria-label="{{ t.mailing_block_card_link }}" autocomplete="off" spellcheck="false" data-block-field="link">
+  {% elif b.kind == "social" %}
+  <textarea class="input input--area block__text" rows="3" placeholder="{{ t.mailing_block_social_hint }}"
+            aria-label="{{ t.mailing_block_social }}" spellcheck="false" data-block-field="text">{{ b.text }}</textarea>
+  {% else %}
+  <div class="block__rule" aria-hidden="true"></div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# Open and click counting as checkboxes: for both an issue and a series email. #}
+{% macro tracking(issue, t) %}
+<div class="field">
+  <span class="field__label">{{ t.mailing_tracking }}</span>
+  <div class="stack gap-1">
+    {{ ui.check("track_opens", "1", t.mailing_track_opens, issue.track_opens) }}
+    {{ ui.check("track_clicks", "1", t.mailing_track_clicks, issue.track_clicks) }}
+  </div>
+  <span class="field__hint">{{ t.mailing_tracking_hint }}</span>
+</div>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   A newsletter issue.
+
+   While the email is a draft, it is put together on the left, and on the right it is seen the way
+   it will reach a subscriber: the preview updates as you type. For a
+   sent issue the left side shows how it all ended instead of the editor.
+
+   A series email is the same editor, but instead of "to whom" and "when to
+   send" it has one delay: how long after the previous one. It can be edited
+   at any time: it goes to everyone at their own hour.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        {{ ui.icon_link("/mailings?list=" ~ list.id ~ "#issues", "arrow-left", t.mailing_back ~ " «" ~ list.name ~ "»", "", "right") }}
+        <h1 class="topbar__name truncate">{{ issue.subject if issue.subject else t.mailing_untitled }}</h1>
+        {{ ui.badge(t["mailing_issue_" ~ issue.status] or issue.status, "bad" if issue.halted else ("live" if issue.status == "sending" else "ok" if issue.status == "sent" else ("warn" if issue.status in ["scheduled", "paused"] else ""))) }}
+      </div>
+
+      <div class="topbar__tools">
+        <form method="post" action="/mailings/issue">
+          <input type="hidden" name="id" value="{{ issue.id }}">
+          <button class="btn btn--outline" type="submit" name="action" value="copy" data-tip="{{ t.mailing_copy_issue_hint }}" data-tip-side="left">
+            {{ ui.icon("copy") }}<span class="wide-only">{{ t.mailing_copy_issue }}</span>
+          </button>
+        </form>
+        {% if issue.step %}
+        {# Only the last email can be removed from a series: for those on the
+           way, counting goes by position. #}
+        {% if issue.last_step %}
+        <form method="post" action="/mailings/issue"
+              data-confirm="{{ t.mailing_step_drop_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+          <input type="hidden" name="id" value="{{ issue.id }}">
+          <input type="hidden" name="action" value="drop_step">
+          {{ ui.icon_button("trash", t.mailing_step_drop, "", "btn--danger", "left") }}
+        </form>
+        {% endif %}
+        {% elif issue.status != "sending" %}
+        <form method="post" action="/mailings/issue"
+              data-confirm="{{ t.mailing_issue_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+          <input type="hidden" name="id" value="{{ issue.id }}">
+          <input type="hidden" name="action" value="delete">
+          {{ ui.icon_button("trash", t.mailing_issue_delete, "", "btn--danger", "left") }}
+        </form>
+        {% endif %}
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body issue" data-issue="{{ issue.id }}" data-issue-status="{{ issue.status }}">
+
+        {% if issue.editable %}
+        {# ── Editor ─────────────────────────────────────────────── #}
+        <form class="issue__main" method="post" action="/mailings/issue" data-issue-form>
+          {# Enter in the subject field submits the form with its first button, and that
+             must not be "send to everyone". An invisible button in front
+             makes Enter mean "save". #}
+          <button type="submit" name="action" value="save" hidden tabindex="-1" aria-hidden="true"></button>
+          <input type="hidden" name="id" value="{{ issue.id }}">
+
+          {% if list.no_box %}{{ ui.notice(t.mailing_no_box, "bad", "alert") }}{% endif %}
+
+          <section class="card">
+            <header class="card__head">
+              <h2 class="card__title">{{ t.mailing_letter }}</h2>
+              {# What the email is made of: blocks or custom markup. Both stay
+                 with the issue: switching erases nothing. #}
+              <div class="seg" role="radiogroup" aria-label="{{ t.mailing_mode }}">
+                <label class="seg__item">
+                  <input class="seg__radio" type="radio" name="mode" value="blocks"{% if issue.mode != "html" %} checked{% endif %}>
+                  <span>{{ t.mailing_mode_blocks }}</span>
+                </label>
+                <label class="seg__item">
+                  <input class="seg__radio" type="radio" name="mode" value="html"{% if issue.mode == "html" %} checked{% endif %}>
+                  <span>{{ t.mailing_mode_html }}</span>
+                </label>
+              </div>
+            </header>
+
+            {{ ui.field(t.compose_subject, "subject", issue.subject, "text", t.mailing_subject_hint, "", false, false, "off", not issue.subject) }}
+            {{ ui.field(t.mailing_preheader, "preheader", issue.preheader, "text", "", t.mailing_preheader_hint) }}
+
+            {# A start instead of an empty page: a ready layout of blocks, or the
+               assistant lays the email out from a few words. Both replace the
+               blocks, so with blocks already there the person is asked first. #}
+            <div class="blocks__start issue__blocks" data-blocks-start>
+              <div class="field">
+                <span class="field__label">{{ t.mailing_start_from }}</span>
+                <div class="cluster gap-2">
+                  {% for name in ["news", "digest", "launch", "welcome", "offer"] %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="action" value="template:{{ name }}" data-template="{{ name }}"
+                          {% if blocks %}data-confirm="{{ t.mailing_start_confirm }}" data-confirm-yes="{{ t.mailing_start_yes }}"{% endif %}>{{ t["mailing_tpl_" ~ name] }}</button>
+                  {% endfor %}
+                </div>
+              </div>
+              <div class="field">
+                <label class="field__label" for="issue-brief">{{ t.mailing_assemble }}</label>
+                <div class="form__row form__row--bare">
+                  <input class="input" id="issue-brief" type="text" name="brief" maxlength="2000" autocomplete="off"
+                         placeholder="{{ t.mailing_assemble_hint }}" data-assemble-brief>
+                  <button class="btn btn--outline" type="submit" name="action" value="assemble" data-assemble
+                          {% if blocks %}data-confirm="{{ t.mailing_start_confirm }}" data-confirm-yes="{{ t.mailing_start_yes }}"{% endif %}>{{ ui.icon("spark") }}<span>{{ t.mailing_assemble_go }}</span></button>
+                </div>
+              </div>
+            </div>
+
+            <div class="blocks issue__blocks" data-blocks>
+              <input type="hidden" name="blocks" value="{{ issue.blocks }}" data-blocks-value>
+              <div class="blocks__list" data-blocks-list>
+                {% for b in blocks %}{{ block_row(b, t) }}{% endfor %}
+              </div>
+              <p class="blocks__none muted" data-blocks-none{% if blocks %} hidden{% endif %}>{{ t.mailing_blocks_none }}</p>
+              <div class="blocks__add" role="group" aria-label="{{ t.mailing_block_add }}">
+                {% for kind, icon in [("heading", "bold"), ("text", "list"), ("image", "image"), ("button", "link"), ("card", "file"), ("columns", "copy"), ("quote", "quote"), ("social", "at"), ("divider", "minus")] %}
+                <button class="btn btn--sm btn--outline" type="button" data-block-add="{{ kind }}">{{ ui.icon(icon) }}<span>{{ t["mailing_block_" ~ kind] }}</span></button>
+                {% endfor %}
+              </div>
+              <p class="card__hint">{{ t.mailing_markup_hint }}</p>
+              {% for kind in ["heading", "text", "image", "button", "card", "columns", "quote", "social", "divider"] %}
+              <template data-block-template="{{ kind }}">{{ block_row({"kind": kind, "text": "", "url": "", "alt": "", "link": "", "by": "", "left": "", "right": "", "title": ""}, t) }}</template>
+              {% endfor %}
+            </div>
+
+            <div class="issue__html stack gap-2">
+              {{ ui.area("", "html", issue.html, 16, t.mailing_html_sample, t.mailing_html_hint, true, 'aria-label="' ~ t.mailing_mode_html ~ '" spellcheck="false"') }}
+            </div>
+            <p class="card__hint">{{ t.mailing_vars }}</p>
+          </section>
+
+          {% if issue.step %}
+          {# ── Series email: when, and what became of it ─────────────── #}
+          <section class="card" id="sending">
+            <header class="card__head">
+              <h2 class="card__title">{{ t.mailing_step_when }}</h2>
+              <span class="card__more">{{ t.mailing_step_no }} {{ issue.step }}<span class="wide-only"> · {{ issue.delay_text }}</span></span>
+            </header>
+            {% if not list.series %}{{ ui.notice(t.mailing_series_is_off, "warn", "alert") }}{% endif %}
+            <div class="form__row">
+              {{ ui.field(t.mailing_delay_hours, "delay_hours", issue.delay_hours, "number", "", t.mailing_delay_first_hint if issue.step == 1 else t.mailing_delay_hint, false, false, "off", false, "", 'min="0" max="8760"') }}
+              {{ ui.field(t.mailing_per_hour, "per_hour", issue.per_hour, "number", "", t.mailing_series_pace_hint, false, false, "off", false, "", 'min="1" max="20000"') }}
+            </div>
+            {{ tracking(issue, t) }}
+            <div class="form__foot issue__acts">
+              <button class="btn btn--primary" type="submit" name="action" value="save">{{ t.access_save }}</button>
+              <button class="btn btn--outline" type="submit" name="action" value="test" data-tip="{{ t.mailing_test_hint }}{% if list.from %} {{ list.from }}{% endif %}">
+                {{ ui.icon("send") }}<span>{{ t.outreach_test }}</span>
+              </button>
+            </div>
+          </section>
+
+          {% if stats.queued %}
+          <section class="card" data-issue-report>
+            <header class="card__head"><h2 class="card__title">{{ t.mailing_report_auto }}</h2></header>
+            <div class="funnel">
+              {{ ui.stat(stats.sent, t.mailing_stat_sent) }}
+              {{ ui.stat(stats.opened, t.mailing_stat_opened, "accent") }}
+              {{ ui.stat(stats.clicked, t.mailing_stat_clicked, "accent") }}
+              {{ ui.stat(stats.left, t.mailing_stat_unsubscribed) }}
+              {{ ui.stat(stats.bounced, t.mailing_stat_bounced) }}
+            </div>
+            <p class="card__hint">
+              <span class="nowrap">{{ t.mailing_open_rate }} {{ stats.open_rate }}%</span> ·
+              <span class="nowrap">{{ t.mailing_click_rate }} {{ stats.click_rate }}%</span>
+            </p>
+          </section>
+          {% endif %}
+          {% else %}
+          <section class="card" id="audience">
+            <header class="card__head">
+              <h2 class="card__title">{{ t.mailing_audience }}</h2>
+              <span class="card__more">{{ t.mailing_audience_count }} <span data-issue-audience>{{ audience }}</span></span>
+            </header>
+            <p class="card__hint">{{ t.mailing_audience_hint }}</p>
+            {{ ui.field(t.mailing_tags, "tags", issue.tags, "text", t.mailing_tags_sample, t.mailing_segment_tags_hint) }}
+            {% if tags %}
+            <div class="tagbar" aria-label="{{ t.mailing_tags }}">
+              {% for g in tags %}<button class="chip chip--pick" type="button" data-tag-put="{{ g }}">#{{ g }}</button>{% endfor %}
+            </div>
+            {% endif %}
+            <div class="form__row">
+              {{ ui.field(t.mailing_active_days, "active_days", issue.active_days, "number", "", t.mailing_active_days_hint, false, false, "off", false, "", 'min="0" max="3650"') }}
+              {{ ui.field(t.mailing_quiet_days, "quiet_days", issue.quiet_days, "number", "", t.mailing_quiet_days_hint, false, false, "off", false, "", 'min="0" max="3650"') }}
+            </div>
+          </section>
+
+          <section class="card" id="sending">
+            <header class="card__head"><h2 class="card__title">{{ t.outreach_sending }}</h2></header>
+            <div class="form__row">
+              {{ ui.field(t.mailing_per_hour, "per_hour", issue.per_hour, "number", "", t.mailing_per_hour_hint, false, false, "off", false, "", 'min="1" max="20000"') }}
+              {{ ui.when(t.mailing_when, "send_at", "", t.mailing_when_now, t.dialog_ok, t.mailing_when_clear, true) }}
+            </div>
+            {{ tracking(issue, t) }}
+
+            <div class="form__foot form__foot--split issue__acts">
+              <div class="cluster gap-2">
+                <button class="btn btn--outline" type="submit" name="action" value="save">{{ t.access_save }}</button>
+                <button class="btn btn--outline" type="submit" name="action" value="test" data-tip="{{ t.mailing_test_hint }}{% if list.from %} {{ list.from }}{% endif %}">
+                  {{ ui.icon("send") }}<span>{{ t.outreach_test }}</span>
+                </button>
+              </div>
+              <div class="cluster gap-2">
+                <button class="btn btn--outline" type="submit" name="action" value="schedule">{{ ui.icon("clock") }}<span>{{ t.mailing_schedule }}</span></button>
+                <button class="btn btn--primary" type="submit" name="action" value="send"
+                        data-confirm="{{ t.mailing_send_confirm }}" data-confirm-text="{{ t.mailing_send_confirm_text }}"
+                        data-confirm-count="[data-issue-audience]" data-confirm-yes="{{ t.mailing_send }}">
+                  {{ t.mailing_send }}
+                </button>
+              </div>
+            </div>
+          </section>
+          {% endif %}
+        </form>
+
+        {% else %}
+        {# ── Progress and outcome ───────────────────────────────────────────── #}
+        <div class="issue__main">
+          <section class="card" data-issue-report>
+            <header class="card__head">
+              <h2 class="card__title">{{ t["mailing_report_" ~ issue.status] or t.mailing_report_sent }}</h2>
+              <div class="cluster gap-2">
+                <form method="post" action="/mailings/issue">
+                  <input type="hidden" name="id" value="{{ issue.id }}">
+                  {% if issue.status == "scheduled" %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="action" value="unschedule">{{ t.mailing_unschedule }}</button>
+                  {% elif issue.status == "sending" %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="action" value="pause">{{ t.outreach_pause }}</button>
+                  {% elif issue.status == "paused" %}
+                  <button class="btn btn--sm btn--primary" type="submit" name="action" value="resume">{{ t.mailing_resume }}</button>
+                  {% endif %}
+                </form>
+              </div>
+            </header>
+
+            {# The issue stopped by itself: this must be seen before the numbers. #}
+            {% if issue.halted %}{{ ui.notice(issue.halted, "bad", "alert") }}{% endif %}
+
+            {% if issue.status == "scheduled" %}
+            <p class="card__hint">{{ t.mailing_scheduled_for }} {{ issue.when }} · {{ t.mailing_audience }}: {{ audience }}</p>
+            {% else %}
+            {% if issue.status in ["sending", "paused"] %}
+            <div class="progressline">
+              <progress class="meter" value="{{ stats.progress }}" max="100"></progress>
+              <span class="muted nowrap">{{ stats.sent }} / {{ issue.total }}</span>
+            </div>
+            {% endif %}
+
+            <div class="funnel">
+              {{ ui.stat(stats.sent, t.mailing_stat_sent) }}
+              {{ ui.stat(stats.opened, t.mailing_stat_opened, "accent") }}
+              {{ ui.stat(stats.clicked, t.mailing_stat_clicked, "accent") }}
+              {{ ui.stat(stats.left, t.mailing_stat_unsubscribed) }}
+              {{ ui.stat(stats.bounced, t.mailing_stat_bounced) }}
+              {{ ui.stat(stats.complained, t.mailing_stat_complained) }}
+            </div>
+            <p class="card__hint">
+              <span class="nowrap">{{ t.mailing_open_rate }} {{ stats.open_rate }}%</span> ·
+              <span class="nowrap">{{ t.mailing_click_rate }} {{ stats.click_rate }}%</span>
+              {% if stats.failed %} · <span class="nowrap">{{ t.mailing_failed }} {{ stats.failed }}</span>{% endif %}
+              {% if issue.when %} · <span class="nowrap">{{ issue.when }}</span>{% endif %}
+            </p>
+            <p class="card__hint">{{ t.mailing_stats_hint }}</p>
+            {% endif %}
+          </section>
+
+          {% if links %}
+          <section class="card" data-issue-links>
+            <header class="card__head"><h2 class="card__title">{{ t.mailing_links }}</h2></header>
+            <div class="table table--links">
+              <div class="table__row table__row--head">
+                <span class="caps">{{ t.mailing_link }}</span>
+                <span class="caps issues__num">{{ t.mailing_link_people }}</span>
+                <span class="caps issues__num">{{ t.mailing_link_clicks }}</span>
+              </div>
+              {# The share of clicks as a bar under the address: next to it there is no room,
+                 the address is long and needed in full. #}
+              {% for l in links %}
+              <div class="table__row">
+                <span class="table__cell table__cell--main links__url">
+                  <span class="mono">{{ l.url }}</span>
+                  <progress class="meter" value="{{ l.rate if l.rate < 100 else 100 }}" max="100"></progress>
+                </span>
+                <span class="table__cell table__cell--num">{{ l.people }}</span>
+                <span class="table__cell table__cell--num">{{ l.clicks }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </section>
+          {% endif %}
+
+          {% if failures %}
+          <section class="card" data-issue-failures>
+            <header class="card__head"><h2 class="card__title">{{ t.mailing_failures }}</h2></header>
+            <ul class="journal">
+              {% for f in failures %}
+              <li class="journal__row"><span class="journal__when">{{ f.to }}</span><span class="journal__what">{{ f.said }}</span></li>
+              {% endfor %}
+            </ul>
+          </section>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {# ── As the subscriber will see it ─────────────────────────────────── #}
+        <aside class="card issue__view" data-issue-view>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.mailing_preview }}</h2>
+            <div class="seg" role="radiogroup" aria-label="{{ t.mailing_preview_width }}">
+              <label class="seg__item">
+                <input class="seg__radio" type="radio" name="view" value="wide" checked data-issue-width>
+                <span>{{ t.mailing_preview_wide }}</span>
+              </label>
+              <label class="seg__item">
+                <input class="seg__radio" type="radio" name="view" value="phone" data-issue-width>
+                <span>{{ t.mailing_preview_phone }}</span>
+              </label>
+            </div>
+          </header>
+          <p class="issue__envelope">
+            <span class="issue__subject" data-issue-subject>{{ preview.subject if preview.subject else t.mailing_untitled }}</span>
+            <span class="muted truncate">{{ t.mailing_preview_to }} <span data-issue-to>{{ preview.to }}</span></span>
+          </p>
+          <div class="issue__stage">
+            <iframe class="letter__frame issue__frame" data-letter-frame data-issue-frame title="{{ t.mailing_preview }}"
+                    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                    referrerpolicy="no-referrer" srcdoc="{{ preview.html }}"></iframe>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

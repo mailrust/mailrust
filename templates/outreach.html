@@ -1,0 +1,988 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.outreach_title }} — {{ t.app_name }}{% endblock %}
+
+{# A chain email as a form. Number zero is the comeback email: it goes out not
+   in order but to whoever answered "not now", when the time to come back
+   has come. It has no "to whom" condition, and its delay is its own.
+
+   A step after the first may be not an email but a manual task: call,
+   write in a messenger. What in the form does not apply to such a step
+   (a test send, a second version, "in the same conversation") is hidden by the styles
+   by the chosen kind, even before saving: `sequence__mail` is only for
+   an email, `sequence__hand` only for a manual task. #}
+{% macro letter_form(step, campaign, t, send_ifs, max_later_days, step_kinds, assistant) %}
+<form class="form form--wide sequence__step" method="post" action="/outreach/step" data-step="{{ step.position }}">
+  {# Enter in the subject field submits the form with its first button, and
+     the first in the markup is "send to myself". An invisible button
+     in front gives Enter back its meaning: save. #}
+  <button type="submit" hidden tabindex="-1" aria-hidden="true"></button>
+  <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+  <input type="hidden" name="position" value="{{ step.position }}">
+
+  <div class="split">
+    <div class="cluster gap-3">
+      {% if step.position == 0 %}
+      {# The comeback email: instead of a number, a clock; instead of "N days
+         after the previous one", how long to postpone whoever answered. #}
+      <span class="sequence__no">{{ ui.icon("clock") }}</span>
+      <label class="cluster gap-2 muted">
+        {{ t.outreach_step_after }}
+        <input class="input sequence__days" type="number" name="delay_days" value="{{ step.delay_days }}" min="0" max="{{ max_later_days }}"
+               aria-label="{{ t.outreach_days }}">
+        {{ t.outreach_days }}
+      </label>
+      {% else %}
+      <span class="sequence__no">{{ step.position }}</span>
+      {% if step.position == 1 %}
+      <span class="muted">{{ t.outreach_step_first }}</span>
+      {% else %}
+      <label class="cluster gap-2 muted">
+        {{ t.outreach_step_after }}
+        <input class="input sequence__days" type="number" name="delay_days" value="{{ step.delay_days }}" min="1" max="60"
+               aria-label="{{ t.outreach_days }}">
+        {{ t.outreach_days }}
+      </label>
+      {% endif %}
+      {% endif %}
+    </div>
+    {# As icons: three emails stand in a row, and words on the buttons are
+       cramped in such a column: they fell under the email number. #}
+    <div class="sequence__tools sequence__mail">
+      {{ ui.icon_button("eye", t.outreach_preview, "", "btn--sm", "left", "button", "", "", 'data-preview="/outreach/preview" data-preview-variant="a"') }}
+      {# The assistant's look: what will keep people from replying to this email. The answer
+         goes into the same box as the preview. #}
+      {% if assistant %}{{ ui.icon_button("spark", t.outreach_review, "", "btn--sm", "left", "button", "", "", 'data-preview="/outreach/review" data-preview-variant="a" data-review') }}{% endif %}
+      {{ ui.icon_button("send", t.outreach_test_hint, "", "btn--sm", "left", "submit", "", "/outreach/test", 'name="variant" value="a" data-test-send') }}
+    </div>
+  </div>
+
+  {% if step.position == 0 %}<p class="card__hint">{{ t.outreach_later_hint }}</p>{% endif %}
+
+  {% if step.position > 1 %}
+  {# An email, or a manual task: then at the due time the person gets a task
+     instead of an email, and the recipient waits until it is done. #}
+  <div class="field" data-step-kind="{{ step.kind }}">
+    <span class="field__label">{{ t.outreach_step_kind }}</span>
+    {{ ui.pick("kind", step_kinds, step.kind) }}
+  </div>
+  <p class="card__hint sequence__hand">{{ t.outreach_manual_hint }}</p>
+  {% endif %}
+
+  <input class="input" type="text" name="subject" value="{{ step.subject }}"
+         placeholder="{{ t.outreach_task_title_hint if step.manual else (t.outreach_subject_hint if step.position == 1 else t.outreach_subject_re) }}" aria-label="{{ t.compose_subject }}">
+  <textarea class="input input--area sequence__body" name="body" rows="7"
+            placeholder="{{ t.outreach_task_note_hint if step.manual else (t.outreach_later_body_hint if step.position == 0 else t.outreach_body_hint) }}" aria-label="{{ t.compose_body }}">{{ step.body }}</textarea>
+
+  {% if step.position > 1 %}
+  {# Whom the email goes to: everyone who has not replied, or only those
+     who opened previous emails, or did not open them. Two emails
+     with one delay and opposite conditions make a fork. #}
+  <div class="field" data-send-if="{{ step.send_if }}">
+    <span class="field__label">{{ t.outreach_send_if }}</span>
+    {{ ui.pick("send_if", send_ifs, step.send_if) }}
+    {% if step.blind %}<span class="field__hint sequence__blind" data-blind>{{ t.outreach_if_blind }}</span>{% endif %}
+  </div>
+  {% endif %}
+  {% if step.position != 1 %}
+  <div class="sequence__mail">{{ ui.check("same_thread", "1", t.outreach_same_thread, step.same_thread) }}</div>
+  {% endif %}
+
+  {# The second version of the email: half of the recipients get it, and
+     the report will show which one gets replies. #}
+  <details class="fold sequence__b sequence__mail"{% if step.has_b %} open{% endif %}>
+    <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.outreach_variant_b }}</span></summary>
+    <div class="fold__body stack gap-3">
+      <p class="card__hint">{{ t.outreach_variant_hint }}</p>
+      <input class="input" type="text" name="subject_b" value="{{ step.subject_b }}"
+             placeholder="{{ t.outreach_subject_b_hint }}" aria-label="{{ t.compose_subject }} B">
+      <textarea class="input input--area sequence__body" name="body_b" rows="7"
+                aria-label="{{ t.compose_body }} B">{{ step.body_b }}</textarea>
+      <div class="cluster gap-2">
+        <button class="btn btn--sm btn--outline" type="button"
+                data-preview="/outreach/preview" data-preview-variant="b">
+          {{ ui.icon("eye") }}<span>{{ t.outreach_preview }}</span>
+        </button>
+        <button class="btn btn--sm btn--outline" type="submit" formaction="/outreach/test" name="variant" value="b"
+                data-tip="{{ t.outreach_test_hint }}" data-test-send>
+          {{ ui.icon("send") }}<span>{{ t.outreach_test }}</span>
+        </button>
+      </div>
+    </div>
+  </details>
+
+  <div class="form__foot"><button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button></div>
+</form>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Outreach.
+
+   The screen answers three questions in order: how it ended, whom we write to,
+   what we write. The result comes first, not the settings: a campaign is opened
+   to learn how things are going, not to adjust the sending hour.
+
+   Campaigns come in two kinds. "Links": the recipient has a placement page,
+   a price and a check that the link is in place. "Correspondence": without
+   all that: its result is "agreed". The markup is one, and what the
+   second kind does not need is simply not drawn.
+   ═══════════════════════════════════════════════════════════════════ #}
+{# What the person may do in an open campaign: the owner everything, someone allowed
+   to manage recipients their cards and the list, a viewer only viewing.
+   Emails, sending and the team belong to the owner. #}
+{% set owner = (role == "owner") %}
+{% set can_work = (role != "view") %}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.outreach_title }}</h1>
+      </div>
+
+      <div class="topbar__tools">
+        {# Campaigns as a list under a button with the open one's name. They stood
+           in a row while there were two: a third pushed the title out of the header,
+           and on a phone even two did not fit. #}
+        {% if campaigns | length > 1 %}
+        {% call ui.menu("megaphone", t.outreach_switch, campaign.name if campaign else t.outreach_switch, "btn btn--outline", "right", "right") %}
+          {% for c in campaigns %}
+          <a class="pop__item{% if c.current %} is-on{% endif %}" href="/outreach?id={{ c.id }}" data-campaign-link="{{ c.id }}">
+            <span class="dot dot--{{ 'ok' if c.status == 'running' else 'off' }}" aria-hidden="true"></span>
+            <span class="truncate">{{ c.name }}{% if c.owner %} <span class="muted">· {{ c.owner }}</span>{% endif %}</span>
+            {{ ui.icon("check", "pop__tick") }}
+          </a>
+          {% endfor %}
+        {% endcall %}
+        {% endif %}
+
+        {% call ui.menu("plus", t.outreach_new_campaign, t.outreach_new_campaign, "btn btn--outline", "right pad", "right") %}
+          <form class="form meetform" method="post" action="/outreach/campaign">
+            <input type="hidden" name="action" value="create">
+            {{ ui.field(t.outreach_name, "name", "", "text", t.outreach_new_name, "", true, false, "off", true) }}
+            {# The goal: the funnel stages after a reply come from it: sales has some,
+               hiring others. For links, the old path, with a page check. #}
+            <div class="field">
+              <span class="field__label">{{ t.outreach_goal }}</span>
+              {{ ui.pick("goal", goals, "links" if cold else "sales") }}
+            </div>
+            {{ ui.field(t.outreach_target, "target_url", "", "text", "https://example.com/page", t.outreach_target_hint) }}
+            <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.outreach_create }}</button></div>
+          </form>
+        {% endcall %}
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body">
+        {% if not campaign %}
+        {{ ui.empty(t.outreach_none, t.outreach_none_hint, "megaphone") }}
+        {% else %}
+
+        {# ── Funnel ────────────────────────────────────────────────── #}
+        <section class="card" data-campaign="{{ campaign.id }}">
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">
+              <span class="truncate">{{ campaign.name }}</span>
+              {{ ui.badge(t.outreach_running if campaign.running else t.outreach_paused, "live" if campaign.running else "") }}
+              {# Someone else's campaign the person was let into: whose it is and what is allowed in it. #}
+              {% if not owner %}<span class="muted nowrap" data-shared="{{ role }}">{{ t.outreach_shared_by }} {{ owner_name }} · {{ t["outreach_shared_" ~ role] }}</span>{% endif %}
+            </h2>
+            {% if owner %}
+            <div class="cluster gap-2">
+              <form method="post" action="/outreach/campaign">
+                <input type="hidden" name="action" value="{{ 'pause' if campaign.running else 'start' }}">
+                <input type="hidden" name="id" value="{{ campaign.id }}">
+                <button class="btn btn--sm {{ 'btn--outline' if campaign.running else 'btn--primary' }}" type="submit">
+                  {{ t.outreach_pause if campaign.running else t.outreach_start }}
+                </button>
+              </form>
+              <form method="post" action="/outreach/campaign"
+                    data-confirm="{{ t.outreach_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ campaign.id }}">
+                {{ ui.icon_button("trash", t.outreach_delete, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endif %}
+          </header>
+
+          {# The campaign stopped by itself: this must be seen before the numbers. #}
+          {% if campaign.halted %}{{ ui.notice(campaign.halted, "bad", "alert") }}{% endif %}
+
+          {# The one number outreach is judged by, the rest quietly beside it. #}
+          <div class="headline" data-campaign-headline>
+            <div>
+              <span class="headline__value">{{ stats.reply_rate }}<small>%</small></span>
+              <span class="headline__label">{{ t.outreach_headline }}</span>
+            </div>
+            <div class="kpis">
+              {{ ui.kpi(stats.written, t.outreach_kpi_written) }}
+              {{ ui.kpi(stats.sent_today ~ " / " ~ stats.allowance, t.outreach_kpi_today) }}
+              {{ ui.kpi(report.bounce_rate ~ "%", t.outreach_kpi_bounced) }}
+              {% if campaign.track_opens %}{{ ui.kpi(report.open_rate ~ "%", t.mailing_open_rate) }}{% endif %}
+            </div>
+          </div>
+
+          {# The road: waiting, being written to, its stages (the winning one in lime),
+             and those set aside. #}
+          {# A namespace: a list grown inside a loop is lost when the loop ends. #}
+          {% set road = namespace(parts=[[stats.waiting, t.outreach_waiting, ""], [stats.writing, t.outreach_writing, ""]]) %}
+          {% if funnel %}
+          {% for s in funnel %}{% set road.parts = road.parts + [[s.count, s.name, "accent" if s.won else ""]] %}{% endfor %}
+          {% else %}
+          {% set road.parts = road.parts + [[stats.replied, t.outreach_replied, ""], [stats.agreed, t.outreach_agreed, "" if campaign.links else "accent"]] %}
+          {% if campaign.links %}{% set road.parts = road.parts + [[stats.placed, t.outreach_placed, "accent"]] %}{% endif %}
+          {% endif %}
+          {% set road.parts = road.parts + [[stats.hold, t.outreach_hold, "rest"], [stats.lost, t.outreach_lost, "rest"]] %}
+          {{ ui.flow(road.parts) }}
+
+          {# Numbers as unbreakable pieces: "today" on one line and
+             "sent: 0" on another reads as two different numbers. #}
+          <p class="card__hint" data-campaign-line>
+            {% if money_in_work %}<span class="nowrap" data-money="work">{{ t.outreach_money_work }} {{ money_in_work }}</span> ·{% endif %}
+            {% if money_won %}<span class="nowrap" data-money="won">{{ t.outreach_money_won }} {{ money_won }}</span> ·{% endif %}
+            {% if stats.later %}<span class="nowrap" data-later-count>{{ t.outreach_later }}: {{ stats.later }}</span> ·{% endif %}
+            {% if campaign.links %}<span class="nowrap">{{ t.outreach_place_rate }} {{ stats.place_rate }}%</span> ·{% endif %}
+            {% if campaign.track_clicks %}<span class="nowrap">{{ t.mailing_click_rate }} {{ report.click_rate }}%</span> ·{% endif %}
+            <span class="nowrap">{{ t.outreach_unsubscribed }} {{ report.unsubscribed }}</span>
+          </p>
+        </section>
+
+        {# ── Report ────────────────────────────────────────────────────
+           Questions outreach must answer and that are usually
+           answered from memory: which chain email works, and for a links
+           campaign also what of the bought is alive and how much it cost. #}
+        <section class="card">
+          <header class="card__head"><h2 class="card__title">{{ t.report_title }}</h2></header>
+
+          <div class="kpis kpis--flush">
+            {{ ui.kpi(report.sent, t.report_sent) }}
+            {{ ui.kpi(report.bounced, t.report_bounced) }}
+            {% if campaign.links %}
+            {{ ui.kpi(report.live_links, t.report_live) }}
+            {{ ui.kpi(report.dead_links, t.report_dead) }}
+            {% if report.has_money %}
+            {{ ui.kpi(report.spent, t.report_spent) }}
+            {{ ui.kpi(report.avg_price, t.report_avg) }}
+            {% endif %}
+            {% endif %}
+            {{ ui.kpi(report.days_to_reply, t.report_days) }}
+          </div>
+
+          {% if campaign.links and report.dead_links %}{{ ui.notice(t.report_dead_hint, "bad", "alert") }}{% endif %}
+
+          {# Which email works. The share is counted from those sent at this
+             step: not everyone gets the third email, and bare numbers lie.
+             An email with two versions gets a row for each: that is what
+             the second version is written for. #}
+          {% if report.steps %}
+          {# The best email is marked only when there is something to compare. #}
+          {% set top = report.steps | map(attribute="rate") | max %}
+          {% set best = top if top and report.steps | selectattr("rate", "eq", top) | list | length == 1 else 0 %}
+          <div class="table steps">
+            <div class="table__row table__row--head">
+              <span class="caps">{{ t.report_steps }}</span><span></span><span class="caps steps__num">{{ t.report_sent }}</span><span class="caps steps__num">{{ t.report_bounced }}</span><span class="caps steps__num">{{ t.report_replies }}</span>
+            </div>
+            {% for s in report.steps %}
+            <div class="table__row{% if best and s.rate == best %} is-best{% endif %}">
+              <span class="table__cell table__cell--main cluster gap-2">{{ t.report_step_back if s.step == 0 else (t.report_step ~ " " ~ s.step) }}{% if best and s.rate == best %}<span class="steps__best">{{ t.report_best }}</span>{% endif %}</span>
+              <span class="table__cell"><progress class="meter meter--line" value="{{ s.rate if s.rate < 100 else 100 }}" max="100"></progress></span>
+              <span class="table__cell table__cell--num">{{ s.sent }}</span>
+              <span class="table__cell table__cell--num">{{ s.bounced }}</span>
+              <span class="table__cell table__cell--num">{{ s.replies }} · {{ s.rate }}%</span>
+            </div>
+            {% if s.split %}
+            {% for letter, sent, replies, rate in [("A", s.sent_a, s.replies_a, s.rate_a), ("B", s.sent_b, s.replies_b, s.rate_b)] %}
+            <div class="table__row steps__variant">
+              <span class="table__cell table__cell--meta">{{ t.report_variant }} {{ letter }}</span>
+              <span class="table__cell"><progress class="meter meter--line" value="{{ rate if rate < 100 else 100 }}" max="100"></progress></span>
+              <span class="table__cell table__cell--num">{{ sent }}</span>
+              <span class="table__cell table__cell--num"></span>
+              <span class="table__cell table__cell--num">{{ replies }} · {{ rate }}%</span>
+            </div>
+            {% endfor %}
+            {% endif %}
+            {% endfor %}
+          </div>
+          {% endif %}
+        </section>
+
+        {# ── Recipients ────────────────────────────────────────────── #}
+        <section class="card" id="prospects" data-prospects>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.outreach_prospects if campaign.links else t.outreach_people }}</h2>
+            <span class="card__more">{{ stats.total }}</span>
+          </header>
+
+          {# The filter: those something must be done with, as a separate tab. #}
+          {% if stats.total %}
+          <div class="leadbar">
+            <nav class="seg" aria-label="{{ t.outreach_filter }}">
+              <a class="seg__item{% if not show %} is-on{% endif %}" href="{{ show_urls.all }}#prospects">{{ t.outreach_show_all }}</a>
+              <a class="seg__item{% if show == 'hold' %} is-on{% endif %}" href="{{ show_urls.hold }}#prospects">{{ t.outreach_hold }}{% if stats.hold %} <span class="count">{{ stats.hold }}</span>{% endif %}</a>
+              <a class="seg__item{% if show == 'replied' %} is-on{% endif %}" href="{{ show_urls.replied }}#prospects">{{ t.outreach_replied }}{% if stats.answered %} <span class="count">{{ stats.answered }}</span>{% endif %}</a>
+              <a class="seg__item{% if show == 'writing' %} is-on{% endif %}" href="{{ show_urls.writing }}#prospects">{{ t.outreach_writing }}</a>
+              {% if stats.later or show == "later" %}
+              <a class="seg__item{% if show == 'later' %} is-on{% endif %}" href="{{ show_urls.later }}#prospects" data-later-tab>{{ t.outreach_later }}{% if stats.later %} <span class="count">{{ stats.later }}</span>{% endif %}</a>
+              {% endif %}
+              <a class="seg__item{% if show == 'waiting' %} is-on{% endif %}" href="{{ show_urls.waiting }}#prospects">{{ t.outreach_waiting }}</a>
+              <a class="seg__item{% if show == 'lost' %} is-on{% endif %}" href="{{ show_urls.lost }}#prospects">{{ t.outreach_lost }}</a>
+            </nav>
+            <form class="leadbar__find" method="get" action="/outreach" role="search">
+              <input type="hidden" name="id" value="{{ campaign.id }}">
+              {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+              <input class="input" type="search" name="q" value="{{ search }}" placeholder="{{ t.outreach_find }}"
+                     aria-label="{{ t.outreach_find }}" autocomplete="off" spellcheck="false">
+            </form>
+          </div>
+          {# Funnel stages as a second bar: who is at which now. #}
+          {% if funnel %}
+          <div class="leadbar">
+            <nav class="seg" aria-label="{{ t.outreach_funnel }}" data-stage-filter>
+              {% for s in funnel %}
+              <a class="seg__item{% if s.on %} is-on{% endif %}" href="{{ s.url }}#prospects" data-stage-link="{{ s.n }}">{{ s.name }}{% if s.count %} <span class="count">{{ s.count }}</span>{% endif %}</a>
+              {% endfor %}
+            </nav>
+          </div>
+          {% endif %}
+          {% endif %}
+
+          {% if prospects %}
+          <div class="leads">
+            <div class="lead lead--head">
+              <span></span>
+              <span class="caps">{{ t.outreach_col_site if campaign.links else t.outreach_col_who }}</span>
+              <span class="caps">{{ t.outreach_col_email }}</span>
+              <span class="caps">{{ t.outreach_col_state }}</span>
+              <span class="caps">{{ t.outreach_col_link if campaign.links else t.outreach_col_reply }}</span>
+            </div>
+            {% for p in prospects %}
+            {% set trouble = p.why in ["bounced", "blocked", "undelivered", "no_mail", "bad_address", "typo", "disposable"] %}
+            <details class="fold leads__item" data-lead="{{ p.id }}">
+              <summary class="fold__head lead lead--{{ p.status }}">
+                {{ ui.icon("chevron-right") }}
+                <span class="lead__site truncate">{{ p.name if (p.name and not campaign.links) else p.domain }}</span>
+                <span class="truncate">{{ p.email if p.email else t.outreach_no_email }}</span>
+                {# On a wide screen the reason and date stand next to the state;
+                   on a phone they are cramped there and move to the bottom line,
+                   in place of the link such recipients do not have anyway. #}
+                {# Waiting for a reply to the comeback email: said so instead of "2/3";
+                   a postponed one, until which day. #}
+                {% set progress = ((t.outreach_came_back if p.came_back else (p.step_done ~ "/" ~ step_count)) ~ (" · " ~ p.next_at if p.next_at else "")) if p.status == "writing" else ((t.outreach_later_until ~ " " ~ p.later_until) if p.later_until else "") %}
+                {# Waiting for a step the person does: it says which: "your step: call". #}
+                {% set reason = (t.outreach_why_task ~ ": " ~ (t["outreach_kind_" ~ p.task_kind] or p.task_kind)) if p.task_kind else ((t["outreach_why_" ~ p.why] or p.why) if (p.why and not p.came_back) else "") %}
+                <span class="lead__state">
+                  {# For a campaign with stages, "replied" is their place in the funnel. #}
+                  {% set where = p.stage_name if (p.stage_name and p.status in ["replied", "agreed"]) else "" %}
+                  {{ ui.badge(t.outreach_state_checking if p.checking else (where or t["outreach_state_" ~ p.status]), "ok" if p.status in ["replied", "agreed", "placed"] else ("warn" if p.status == "hold" else ("bad" if trouble else ""))) }}
+                  {% if progress or reason %}<span class="muted truncate wide-only">{{ progress or reason }}</span>{% endif %}
+                </span>
+                <span class="truncate">
+                  {% if p.link_ok %}<span class="lead__live">{{ t.outreach_link_live }}{% if p.link_rel %} · {{ p.link_rel }}{% endif %}</span>
+                  {% elif p.placement_url %}<span class="muted">{{ t.outreach_link_waiting }}</span>
+                  {% elif p.value_text %}<span class="lead__reply" data-lead-value>{{ p.value_text }}</span>
+                  {% elif p.later_until %}<span class="narrow-only">{{ progress }}</span>{% if p.reply_kind and p.reply_kind != "other" %}<span class="lead__reply wide-only">{{ t["outreach_reply_" ~ p.reply_kind] or p.reply_kind }}</span>{% endif %}
+                  {% elif p.reply_kind and p.reply_kind != "other" %}<span class="lead__reply">{{ t["outreach_reply_" ~ p.reply_kind] or p.reply_kind }}</span>
+                  {% elif progress or reason %}<span class="narrow-only">{{ progress or reason }}</span>{% endif %}
+                </span>
+              </summary>
+              <div class="fold__body stack gap-4">
+
+                {# What they replied, and where that email is. #}
+                {% if p.reply_brief or p.reply_id or (p.email and p.step_done) %}
+                <p class="card__hint lead__said">
+                  {% if p.reply_when %}<span class="muted">{{ p.reply_when }}</span>{% endif %}
+                  {% if p.reply_brief %}<span>{{ p.reply_brief }}</span>{% endif %}
+                  {# Emails open for whoever has access to the campaign's mailbox. #}
+                  {% if p.reply_id and can_mail %}<a class="link" href="/mail?id={{ p.reply_id }}">{{ t.outreach_open_reply }}</a>{% endif %}
+                  {% if p.email and p.step_done and can_mail %}<a class="link" href="{{ p.thread_url }}">{{ t.outreach_open_thread }}</a>{% endif %}
+                </p>
+                {% endif %}
+
+                {# The log: what happened and when. The words come from the dictionary,
+                   the data (an address, a foreign server's words) as is. #}
+                {% if p.events %}
+                <ul class="journal" aria-label="{{ t.outreach_journal }}">
+                  {% for e in p.events %}
+                  <li class="journal__row">
+                    <span class="journal__when">{{ e.when }}</span>
+                    <span class="journal__what">{{ t["outreach_event_" ~ e.kind] or e.kind }}{% if e.kind == "lost" %} <span class="muted">{{ t["outreach_why_" ~ e.detail] or e.detail }}</span>{% elif e.kind in ["task", "task_done", "task_skipped"] %} <span class="muted">{{ t["outreach_kind_" ~ e.detail] or e.detail }}</span>{% elif e.kind in ["manual", "api"] %} <span class="muted">{{ t["outreach_to_" ~ e.detail] or e.detail }}</span>{% elif e.detail %} <span class="muted">{{ e.detail }}</span>{% endif %}{% if e.by %} <span class="muted" data-event-by>· {{ e.by }}</span>{% endif %}</span>
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+
+                {# Colleagues: who else from their company is in this campaign, and
+                   whom they wait behind if companies are written to in turn. #}
+                {% if p.mates %}
+                <p class="card__hint lead__said" data-mates>
+                  <span class="muted">{{ t.outreach_mates }}</span>
+                  {% for mate in p.mates %}
+                  <span class="nowrap">{{ mate.label }} · {{ t["outreach_state_" ~ mate.status] or mate.status }}</span>
+                  {% endfor %}
+                  {% if p.queued_behind %}<span class="nowrap" data-queued>{{ t.outreach_queued }} {{ p.queued_behind }}</span>{% endif %}
+                </p>
+                {% endif %}
+
+                {# The deal: which stage they are at, how much it is worth and how it
+                   ended. It appears when the recipient replied: before a reply
+                   there is nothing to move them through the funnel with. #}
+                {% if p.staged and can_work %}
+                <div class="deal stack gap-3" data-deal="{{ p.stage }}">
+                  <form class="deal__row" method="post" action="/outreach/prospect">
+                    <input type="hidden" name="action" value="stage">
+                    <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                    <input type="hidden" name="id" value="{{ p.id }}">
+                    <span class="field__label">{{ t.outreach_stage }}</span>
+                    <span class="seg deal__stages">
+                      {% for s in funnel %}
+                      <button class="seg__item{% if p.stage == s.n and p.status not in ['lost', 'later'] %} is-on{% endif %}" type="submit" name="stage" value="{{ s.n }}">{{ s.name }}</button>
+                      {% endfor %}
+                    </span>
+                    {% if p.status == "lost" and p.closed_when %}<span class="muted nowrap">{{ t.outreach_closed }} {{ p.closed_when }}</span>
+                    {% elif p.stage_when and p.status != "later" %}<span class="muted nowrap">{{ t.outreach_since }} {{ p.stage_when }}</span>{% endif %}
+                  </form>
+                  <div class="deal__row">
+                    <form class="deal__form" method="post" action="/outreach/prospect">
+                      <input type="hidden" name="action" value="value">
+                      <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                      <input type="hidden" name="id" value="{{ p.id }}">
+                      <label class="field__label" for="value-{{ p.id }}">{{ t.outreach_value }}{% if campaign.currency %}, {{ campaign.currency }}{% endif %}</label>
+                      <input class="input input--num deal__sum" id="value-{{ p.id }}" type="text" name="value" inputmode="numeric" autocomplete="off"
+                             value="{{ p.value if p.value else '' }}" placeholder="0">
+                      <button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button>
+                    </form>
+                    {% if p.status != "lost" %}
+                    <form class="deal__form" method="post" action="/outreach/prospect">
+                      <input type="hidden" name="action" value="state">
+                      <input type="hidden" name="to" value="lost">
+                      <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                      <input type="hidden" name="id" value="{{ p.id }}">
+                      <span class="field__label">{{ t.outreach_lost_why }}</span>
+                      {{ ui.pick("why", lost_whys, "declined") }}
+                      <button class="btn btn--outline btn--sm" type="submit">{{ t.outreach_mark_lost }}</button>
+                    </form>
+                    {% endif %}
+                  </div>
+                </div>
+                {% endif %}
+
+                {# A step for the person: what to say or do there: the step's note. #}
+                {% if p.task_note %}<p class="card__hint lead__note" data-step-note>{{ p.task_note }}</p>{% endif %}
+
+                {# What to do with them, for whoever manages recipients. #}
+                {% if can_work %}
+                <form class="cluster gap-2 lead__acts" method="post" action="/outreach/prospect">
+                  <input type="hidden" name="action" value="state">
+                  <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                  <input type="hidden" name="id" value="{{ p.id }}">
+                  {# A step for the person: done, and the chain moves on; "back to
+                     work" makes no sense here: it would return to the same step. #}
+                  {% if p.task_kind %}
+                  <button class="btn btn--sm btn--primary" type="submit" name="to" value="done" data-step-done>{{ t.outreach_to_done }}</button>
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="skip">{{ t.outreach_to_skip }}</button>
+                  {% elif p.status in ["hold", "lost"] %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="resume">{{ t.outreach_to_resume }}</button>
+                  {% endif %}
+                  {# They may have replied not by email: the person records it themselves. #}
+                  {% if p.reply_ok %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="replied" data-tip="{{ t.outreach_to_replied_hint }}">{{ t.outreach_to_replied }}</button>
+                  {% endif %}
+                  {% if not p.staged %}
+                  {% if p.status not in ["agreed", "placed"] %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="agreed">{{ t.outreach_to_agreed }}</button>
+                  {% endif %}
+                  {% if p.status != "lost" %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="lost">{{ t.outreach_to_lost }}</button>
+                  {% endif %}
+                  {% endif %}
+                  {% if p.email and p.why != "suppressed" and p.why != "unsubscribed" %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="to" value="stop"
+                          data-confirm="{{ t.outreach_stop_confirm }}" data-confirm-yes="{{ t.outreach_to_stop }}">{{ t.outreach_to_stop }}</button>
+                  {% endif %}
+                  {# Only the campaign owner removes a recipient. #}
+                  {% if owner %}
+                  <button class="btn btn--sm btn--danger" type="submit" name="to" value="delete"
+                          data-confirm="{{ t.outreach_lead_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">{{ t.dialog_delete }}</button>
+                  {% endif %}
+                </form>
+                {% endif %}
+
+                {# "Not now": postpone for a while. When the time comes the campaign will come back
+                   to them by itself, with the comeback email, and without one it will call
+                   the person. #}
+                {% if p.later_ok and can_work %}
+                <form class="deal__form" method="post" action="/outreach/prospect" data-later="{{ p.later_until }}">
+                  <input type="hidden" name="action" value="later">
+                  <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                  <input type="hidden" name="id" value="{{ p.id }}">
+                  <label class="field__label" for="later-{{ p.id }}">{{ t.outreach_later_in }}</label>
+                  <input class="input sequence__days" id="later-{{ p.id }}" type="number" name="days" value="{{ later_days }}" min="1" max="{{ max_later_days }}">
+                  <span class="muted">{{ t.outreach_days }}</span>
+                  <button class="btn btn--outline btn--sm" type="submit">{{ t.outreach_to_later }}</button>
+                </form>
+                {% endif %}
+
+                {# Their zone, if it is known: where they are and what time it is for them.
+                   A caller needs this more than a writer. #}
+                {% if p.zone_name %}
+                <p class="card__hint" data-lead-zone="{{ p.zone_from }}">{{ t.outreach_zone_of }} {{ p.zone_name }} · {{ t["outreach_zone_from_" ~ p.zone_from] }} · {{ t.outreach_zone_now }} {{ p.zone_clock }}</p>
+                {% endif %}
+
+                {# The recipient's data: what gets substituted into the email. #}
+                {% if can_work %}
+                <form class="form form--wide" method="post" action="/outreach/prospect">
+                  <input type="hidden" name="action" value="edit">
+                  <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                  <input type="hidden" name="id" value="{{ p.id }}">
+                  <div class="form__row">
+                    {{ ui.field(t.outreach_col_email, "email", p.email, "text", "name@" ~ p.domain, t.outreach_email_locked if p.step_done else "", false, false, "off", false, "", "readonly" if p.step_done else "") }}
+                    {{ ui.field(t.outreach_person, "name", p.name) }}
+                  </div>
+                  {% if campaign.ai_opener or p.opener %}
+                  {{ ui.field(t.outreach_opener, "opener", p.opener, "text", "", t.outreach_opener_hint) }}
+                  {% endif %}
+                  {{ ui.area(t.outreach_fields, "fields", p.fields, 2, t.outreach_fields_sample, t.outreach_fields_hint) }}
+                  <div class="form__foot"><button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button></div>
+                </form>
+                {% endif %}
+
+                {% if campaign.links and can_work %}
+                <form class="form form--wide" method="post" action="/outreach/prospect">
+                  <input type="hidden" name="action" value="placement">
+                  <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+                  <input type="hidden" name="id" value="{{ p.id }}">
+                  <div class="form__row">
+                    {{ ui.field(t.outreach_placement_url, "placement_url", p.placement_url, "text", "https://" ~ p.domain ~ "/article") }}
+                    {{ ui.field(t.outreach_price, "price", p.price, "text", "0", "", false, true) }}
+                  </div>
+                  {{ ui.field(t.outreach_note, "note", p.note) }}
+                  <div class="form__foot"><button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button></div>
+                </form>
+                {% if p.link_ok and p.placement_link %}
+                <p class="card__hint"><a class="link" href="{{ p.placement_url }}" target="_blank" rel="noopener noreferrer">{{ p.placement_url }}</a></p>
+                {% endif %}
+                {% if p.link_anchor %}
+                <p class="card__hint">{{ t.outreach_anchor }}: «{{ p.link_anchor }}» · {{ t.outreach_checked }} {{ p.checked }}</p>
+                {% endif %}
+                {% endif %}
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+          {% if more_url %}
+          <p class="card__hint leads__more">
+            {{ shown }} / {{ found }} · <a class="link" href="{{ more_url }}#prospects">{{ t.outreach_more }}</a>
+          </p>
+          {% endif %}
+          {% elif stats.total %}
+          {{ ui.empty(t.outreach_nobody, "", "", true) }}
+          {% endif %}
+
+          {% if can_work %}
+          <details class="fold"{% if not stats.total %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.outreach_import }}</span></summary>
+            <form class="fold__body form" method="post" action="/outreach/prospect" data-leads>
+              <input type="hidden" name="action" value="import">
+              <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+              {{ ui.area("", "list", "", 5, t.outreach_import_sample if cold else t.outreach_import_sample_warm, t.outreach_import_hint if cold else t.outreach_import_hint_warm, true, 'aria-label="' ~ t.outreach_import ~ '" data-leads-list') }}
+              {% if not cold %}
+              {# Sequences go to people who contacted you or are your customers: the list
+                 names where it comes from, and the source stays with each recipient. #}
+              <div class="field">
+                <span class="field__label">{{ t.outreach_source }}</span>
+                {{ ui.pick("source", sources, "", t.outreach_source_pick) }}
+                <span class="field__hint">{{ t.outreach_source_hint }}</span>
+              </div>
+              {% endif %}
+              <div class="form__foot form__foot--split">
+                {# The file is read right here, in the browser, and goes into the field
+                   above: the server gets the same text as with pasting. #}
+                <label class="filepick" data-file data-leads-file>
+                  <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain">
+                  <span class="btn btn--outline">{{ ui.icon("upload") }}<span>{{ t.outreach_import_file }}</span></span>
+                  <span class="filepick__name" data-file-name></span>
+                </label>
+                <button class="btn btn--primary" type="submit">{{ t.outreach_import }}</button>
+              </div>
+            </form>
+          </details>
+          {% endif %}
+          {% if stats.total %}
+          <p class="card__hint"><a class="link" href="/outreach/prospects.csv?id={{ campaign.id }}" download>{{ t.outreach_export }}</a></p>
+          {% endif %}
+        </section>
+
+        {# Emails, the funnel, sending and the team belong to the campaign owner. #}
+        {% if owner %}
+        {# ── Email chain ───────────────────────────────────────────── #}
+        <section class="card" id="sequence">
+          <header class="card__head"><h2 class="card__title">{{ t.outreach_sequence }}</h2></header>
+          <p class="card__hint">{{ t.outreach_sequence_hint }}</p>
+          <p class="card__hint">{{ t.outreach_vars }}</p>
+
+          {# The check before launch: what in the chain will keep emails from leaving
+             or from being replied to. Trouble stops the launch: with it the block
+             is open; advice waits under the heading. #}
+          {% if checks %}
+          <details class="fold"{% if checks_bad %} open{% endif %} data-precheck="{{ 'bad' if checks_bad else 'warn' }}">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.precheck_title }}</span><span class="count">{{ checks | length }}</span></summary>
+            <div class="fold__body stack gap-3">
+              <p class="card__hint">{{ t.precheck_hint }}</p>
+              <ul class="precheck">
+                {% for c in checks %}
+                <li class="precheck__row" data-check="{{ 'bad' if c.bad else 'warn' }}">
+                  {{ ui.badge(t.precheck_level_bad if c.bad else t.precheck_level_warn, "bad" if c.bad else "warn") }}
+                  <span>{{ c.text }}</span>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+          </details>
+          {% elif steps and steps[0].body %}
+          <p class="card__hint" data-precheck="fine">{{ t.precheck_title }}: {{ t.precheck_fine }}</p>
+          {% endif %}
+
+          <div class="sequence">
+            {% for step in steps %}
+            {{ letter_form(step, campaign, t, send_ifs, max_later_days, step_kinds, assistant) }}
+            {% endfor %}
+            {{ letter_form(comeback, campaign, t, send_ifs, max_later_days, step_kinds, assistant) }}
+          </div>
+
+          <div class="cluster gap-2">
+            {% if steps | length < max_steps %}
+            <form method="post" action="/outreach/step">
+              <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+              <button class="btn btn--sm btn--outline" type="submit" name="action" value="add">{{ ui.icon("plus") }}<span>{{ t.outreach_step_add }}</span></button>
+            </form>
+            {% endif %}
+            {# A ready chain for the campaign's goal: the emails are replaced by it
+               whole, so a question comes first. #}
+            {% if ready_chain %}
+            <form method="post" action="/outreach/step"
+                  data-confirm="{{ t.outreach_ready_chain_confirm }}" data-confirm-yes="{{ t.outreach_ready_chain }}">
+              <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+              <button class="btn btn--sm btn--outline" type="submit" name="action" value="fill" data-ready-chain
+                      data-tip="{{ t.outreach_ready_chain_hint }}">{{ ui.icon("snippet") }}<span>{{ t.outreach_ready_chain }}</span></button>
+            </form>
+            {% endif %}
+            {% if steps | length > 1 %}
+            <form method="post" action="/outreach/step"
+                  data-confirm="{{ t.outreach_step_drop_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+              <input type="hidden" name="campaign_id" value="{{ campaign.id }}">
+              <button class="btn btn--sm btn--outline" type="submit" name="action" value="drop">{{ ui.icon("trash") }}<span>{{ t.outreach_step_drop }}</span></button>
+            </form>
+            {% endif %}
+          </div>
+        </section>
+
+        {# ── Funnel ────────────────────────────────────────────────────
+           What happens after a reply. For sales it is "meeting, proposal,
+           deal", for hiring "interview, offer": the stages come with
+           the campaign goal, and the person names them their own way. A links campaign
+           needs no stages: there is one path there, to the link on the page. #}
+        {% if not campaign.links %}
+        <section class="card" id="funnel" data-funnel>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.outreach_funnel }}</h2>
+            <span class="card__more">{{ campaign.goal_label }}</span>
+          </header>
+          <form class="form form--wide" method="post" action="/outreach/campaign">
+            <input type="hidden" name="action" value="funnel">
+            <input type="hidden" name="id" value="{{ campaign.id }}">
+            <div class="form__row">
+              {{ ui.area(t.outreach_stages_label, "stages", campaign.stages_text, 5, t.outreach_stages_sample, t.outreach_funnel_hint) }}
+              {{ ui.field(t.outreach_currency, "currency", campaign.currency, "text", "₽", t.outreach_currency_hint) }}
+            </div>
+            <div class="form__foot"><button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button></div>
+          </form>
+        </section>
+        {% endif %}
+
+        {# ── Sending ───────────────────────────────────────────────── #}
+        <section class="card" id="sending">
+          <header class="card__head"><h2 class="card__title">{{ t.outreach_sending }}</h2></header>
+          <p class="card__hint">{{ t.outreach_sending_hint }} <a class="link" href="/delivery">{{ t.outreach_delivery_link }}</a></p>
+
+          <form class="form form--wide" method="post" action="/outreach/campaign">
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="id" value="{{ campaign.id }}">
+
+            <div class="form__row">
+              {{ ui.field(t.outreach_name, "name", campaign.name, "text", "", "", true) }}
+              {{ ui.field(t.outreach_target if campaign.links else t.outreach_target_plain, "target_url", campaign.target_url) }}
+            </div>
+
+            <div class="field">
+              <span class="field__label">{{ t.outreach_boxes }}</span>
+              <div class="boxpick">
+                {% for box in boxes %}
+                <label class="tick tone-{{ box.tone }}">
+                  <input type="{{ 'checkbox' if cold else 'radio' }}" name="account" value="{{ box.id }}"{% if box.picked %} checked{% endif %}>
+                  <span class="tick__box" aria-hidden="true"></span>
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="tick__label truncate">{{ box.email }}</span>
+                  <span class="count" title="{{ t.outreach_sent_today }}">{{ box.sent_today }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="form__row">
+              {{ ui.field(t.outreach_daily, "daily_limit", campaign.daily_limit, "number", "", "", false, false, "off", false, "", 'min="1" max="2000"') }}
+              {{ ui.field(t.outreach_per_box, "per_account_limit", campaign.per_account_limit, "number", "", "", false, false, "off", false, "", 'min="1" max="500"') }}
+              {{ ui.field(t.outreach_ramp, "ramp", campaign.ramp, "number", "", "", false, false, "off", false, "", 'min="0" max="500"') }}
+              {{ ui.field(t.outreach_pace, "pace_seconds", campaign.pace_seconds, "number", "", "", false, false, "off", false, "", 'min="30" max="3600"') }}
+            </div>
+            <p class="card__hint">{{ t.outreach_ramp_hint }}</p>
+
+            <div class="form__row">
+              {{ ui.field(t.outreach_from_hour, "send_from_hour", campaign.send_from_hour, "number", "", "", false, false, "off", false, "", 'min="0" max="23"') }}
+              {{ ui.field(t.outreach_to_hour, "send_to_hour", campaign.send_to_hour, "number", "", "", false, false, "off", false, "", 'min="1" max="24"') }}
+              <div class="field">
+                <span class="field__label">{{ t.outreach_zone }}</span>
+                {{ ui.pick("timezone", zones, campaign.timezone) }}
+              </div>
+            </div>
+            {{ ui.check("skip_weekend", "1", t.outreach_skip_weekend, campaign.skip_weekend) }}
+            {# The hours are the recipient's: the campaign learns the zone itself where it can. #}
+            <div class="field" data-local-time>
+              {{ ui.check("local_time", "1", t.outreach_local_time, campaign.local_time) }}
+              <span class="field__hint">{{ t.outreach_local_time_hint }}</span>
+            </div>
+
+            {# Care: what keeps the campaign from harming the domain. #}
+            <div class="field">
+              <span class="field__label">{{ t.outreach_care }}</span>
+              <div class="stack gap-1">
+                {{ ui.check("verify", "1", t.outreach_verify, campaign.verify) }}
+                {{ ui.check("skip_known", "1", t.outreach_skip_known, campaign.skip_known) }}
+                {{ ui.check("unsubscribe", "1", t.outreach_unsubscribe, campaign.unsubscribe) }}
+                {{ ui.check("signature", "1", t.outreach_signature, campaign.signature) }}
+              </div>
+            </div>
+            <div class="form__row">
+              {{ ui.field(t.outreach_bounce_stop, "bounce_stop", campaign.bounce_stop, "number", "", "", false, true, "off", false, "", 'min="0" max="100"') }}
+            </div>
+            <p class="card__hint">{{ t.outreach_bounce_stop_hint }}</p>
+
+            {# Several people from one company: the director, the buyer and
+               whoever runs the site can all be written to at once, in turn,
+               or stopping as soon as one replied. #}
+            <div class="field field--measure" data-company-rule>
+              <span class="field__label">{{ t.outreach_company_rule }}</span>
+              {{ ui.pick("company_rule", company_rules, campaign.company_rule) }}
+              <span class="field__hint">{{ t.outreach_company_hint }}</span>
+            </div>
+
+            {# The meeting booking page: a link to it goes into the email as
+               a variable, and a recipient who booked goes straight to "replied". #}
+            <div class="field field--measure" data-booking-pick>
+              <span class="field__label">{{ t.outreach_booking }}</span>
+              {{ ui.pick("booking_page", booking_pages, campaign.booking_page) }}
+              <span class="field__hint">{{ t.outreach_booking_hint }} <a class="link" href="/calendar?view=booking">{{ t.outreach_booking_link }}</a></span>
+            </div>
+
+            {{ ui.area(t.outreach_footer, "footer", campaign.footer, 3, "", t.outreach_footer_hint) }}
+
+            {# Open and click counting: in a cold email it is off
+               until the person turns it on, and it says why. #}
+            <div class="field">
+              <span class="field__label">{{ t.mailing_tracking }}</span>
+              <div class="stack gap-1">
+                {{ ui.check("track_opens", "1", t.mailing_track_opens, campaign.track_opens) }}
+                {{ ui.check("track_clicks", "1", t.mailing_track_clicks, campaign.track_clicks) }}
+              </div>
+              <span class="field__hint">{{ t.outreach_tracking_hint }}</span>
+            </div>
+
+            {# The assistant: both tasks send text to someone else's service, so
+               they are turned on only by the person's word. #}
+            <div class="field">
+              <span class="field__label">{{ t.outreach_ai }}</span>
+              {% if assistant %}
+              <div class="stack gap-1">
+                {{ ui.check("ai_opener", "1", t.outreach_ai_opener if cold else t.outreach_ai_opener_warm, campaign.ai_opener) }}
+                {{ ui.check("ai_sort", "1", t.outreach_ai_sort, campaign.ai_sort) }}
+              </div>
+              <span class="field__hint">{{ t.outreach_ai_hint if cold else t.outreach_ai_hint_warm }}</span>
+              {% else %}
+              <span class="field__hint">{{ t.outreach_ai_off }} <a class="link" href="/settings?section=assistant#assistant">{{ t.outreach_ai_setup }}</a></span>
+              {% endif %}
+            </div>
+
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+          </form>
+        </section>
+
+        {# ── Team ──────────────────────────────────────────────────────
+           Whom the owner let into the campaign: managing recipients (stages,
+           outcomes, manual steps) or only viewing the funnel. #}
+        {# ── Starts by itself ─────────────────────────────────────────
+           Newsletter subscribers come into the campaign on their own: when they
+           subscribe, get a tag, or click a link in an issue. Each comes in once. #}
+        <section class="card" id="starts" data-starts>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.outreach_starts }}</h2>
+            <span class="card__more">{{ starts | length }}</span>
+          </header>
+          <p class="card__hint">{{ t.outreach_starts_hint }}</p>
+          {% if starts %}
+          <div class="table table--stops">
+            {% for s in starts %}
+            <div class="table__row" data-start="{{ s.id }}">
+              <span class="table__cell table__cell--main truncate">{{ s.kind }}{% if s.value %}: <b>{{ s.value }}</b>{% endif %}</span>
+              <span class="table__cell table__cell--meta truncate">{{ s.list }}</span>
+              <span class="table__cell"></span>
+              <span class="table__cell table__cell--acts">
+                <form method="post" action="/outreach/campaign">
+                  <input type="hidden" name="action" value="start_drop">
+                  <input type="hidden" name="id" value="{{ campaign.id }}">
+                  <input type="hidden" name="start_id" value="{{ s.id }}">
+                  {{ ui.icon_button("close", t.outreach_start_drop, "", "btn--sm", "left") }}
+                </form>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if start_lists %}
+          <form class="deal__form" method="post" action="/outreach/campaign" data-start-add>
+            <input type="hidden" name="action" value="start_add">
+            <input type="hidden" name="id" value="{{ campaign.id }}">
+            <span class="field__label">{{ t.outreach_start_when }}</span>
+            {{ ui.pick("start_kind", start_kinds, "joined") }}
+            {{ ui.pick("start_list", start_lists, start_lists[0].value) }}
+            <input class="input" type="text" name="start_value" maxlength="200" placeholder="{{ t.outreach_start_value }}" aria-label="{{ t.outreach_start_value }}">
+            <button class="btn btn--outline btn--sm" type="submit">{{ t.outreach_start_add }}</button>
+          </form>
+          {% else %}
+          <p class="card__hint">{{ t.outreach_starts_nolists }} <a class="link" href="/mailings">{{ t.outreach_starts_nolists_link }}</a></p>
+          {% endif %}
+        </section>
+
+        <section class="card" id="team" data-team>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.outreach_team }}</h2>
+            <span class="card__more">{{ team | length }}</span>
+          </header>
+          <p class="card__hint">{{ t.outreach_team_hint }}</p>
+          {% if team %}
+          <div class="table table--stops">
+            {% for m in team %}
+            <div class="table__row" data-mate="{{ m.id }}">
+              <span class="table__cell table__cell--main truncate">{{ m.login }}</span>
+              <span class="table__cell">{{ ui.badge(t["outreach_share_" ~ m.level]) }}</span>
+              <span class="table__cell table__cell--meta"></span>
+              <span class="table__cell table__cell--acts">
+                <form method="post" action="/outreach/campaign"
+                      data-confirm="{{ t.outreach_unshare_confirm }}" data-confirm-yes="{{ t.outreach_unshare }}">
+                  <input type="hidden" name="action" value="unshare">
+                  <input type="hidden" name="id" value="{{ campaign.id }}">
+                  <input type="hidden" name="user_id" value="{{ m.id }}">
+                  {{ ui.icon_button("close", t.outreach_unshare, "", "btn--sm", "left") }}
+                </form>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if outsiders %}
+          <form class="deal__form" method="post" action="/outreach/campaign" data-share>
+            <input type="hidden" name="action" value="share">
+            <input type="hidden" name="id" value="{{ campaign.id }}">
+            <span class="field__label">{{ t.outreach_share_who }}</span>
+            {{ ui.pick_person("user_id", outsiders) }}
+            {{ ui.pick("level", share_levels, "work") }}
+            <button class="btn btn--outline btn--sm" type="submit">{{ t.outreach_share }}</button>
+          </form>
+          {% endif %}
+        </section>
+        {% endif %}
+        {% endif %}
+
+        {# ── Stop list ─────────────────────────────────────────────────
+           Shared by all campaigns: someone who unsubscribed from one does not want an email
+           from the next either. Visible even without campaigns: the list can be kept in advance.
+           It is not in someone else's campaign: everyone has their own stop list. #}
+        {% if owner %}
+        <section class="card" id="stoplist" data-stoplist>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.outreach_stop_title }}</h2>
+            <span class="card__more">{{ stop_count }}</span>
+          </header>
+          <p class="card__hint">{{ t.outreach_stop_hint }}</p>
+
+          {# The frequency cap is also a rule for all campaigns: whoever was
+             written to in the last few days waits for the next email. #}
+          <form class="deal__form" method="post" action="/outreach/stop" data-gap="{{ gap_days }}">
+            <input type="hidden" name="action" value="gap">
+            <input type="hidden" name="campaign_id" value="{{ campaign.id if campaign else 0 }}">
+            <label class="field__label" for="gap-days">{{ t.outreach_cap }}</label>
+            <input class="input sequence__days" id="gap-days" type="number" name="days" value="{{ gap_days }}" min="0" max="{{ gap_max }}">
+            <span class="muted">{{ t.outreach_days }}</span>
+            <button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button>
+          </form>
+          <p class="card__hint">{{ t.outreach_cap_hint }}</p>
+
+          {% if stop_count %}
+          <div class="leadbar">
+            <form class="leadbar__find" method="get" action="/outreach" role="search">
+              {% if campaign %}<input type="hidden" name="id" value="{{ campaign.id }}">{% endif %}
+              <input class="input" type="search" name="stop" value="{{ stop_query }}" placeholder="{{ t.outreach_find }}"
+                     aria-label="{{ t.outreach_find }}" autocomplete="off" spellcheck="false">
+            </form>
+          </div>
+          {% endif %}
+
+          {% if stops %}
+          <div class="table table--stops">
+            {% for s in stops %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main truncate">{{ s.target }}</span>
+              <span class="table__cell">{{ ui.badge(t["outreach_stop_" ~ s.reason] or s.reason, "bad" if s.reason == "bounced" else "") }}</span>
+              <span class="table__cell table__cell--meta truncate">{{ s.when }}{% if s.note %} · {{ s.note }}{% endif %}</span>
+              <span class="table__cell table__cell--acts">
+                <form method="post" action="/outreach/stop"
+                      data-confirm="{{ t.outreach_stop_drop_confirm }}" data-confirm-yes="{{ t.outreach_stop_drop }}">
+                  <input type="hidden" name="action" value="drop">
+                  <input type="hidden" name="campaign_id" value="{{ campaign.id if campaign else 0 }}">
+                  <input type="hidden" name="id" value="{{ s.id }}">
+                  {{ ui.icon_button("close", t.outreach_stop_drop, "", "btn--sm", "left") }}
+                </form>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          {% elif stop_query %}
+          {{ ui.empty(t.outreach_nobody, "", "", true) }}
+          {% endif %}
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.outreach_stop_add }}</span></summary>
+            <form class="fold__body form" method="post" action="/outreach/stop">
+              <input type="hidden" name="action" value="add">
+              <input type="hidden" name="campaign_id" value="{{ campaign.id if campaign else 0 }}">
+              {{ ui.area("", "list", "", 3, "ivan@firm.com\n@competitor.com", t.outreach_stop_add_hint, true, 'aria-label="' ~ t.outreach_stop_add ~ '"') }}
+              <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.outreach_stop_add }}</button></div>
+            </form>
+          </details>
+        </section>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

@@ -1,0 +1,304 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.delivery_title }} — {{ t.app_name }}{% endblock %}
+
+{# A verdict as a list: clean, listed, no answer. "No answer" is neither "clean"
+   nor trouble: shown as such, without colour. #}
+{% macro verdict(l, t) %}
+{% if l.verdict == "listed" %}{{ ui.badge(t.delivery_listed ~ (" · " ~ l.code if l.code else ""), "bad") }}
+{% elif l.verdict == "clean" %}{{ ui.badge(t.delivery_clean, "ok") }}
+{% else %}{{ ui.badge(t.delivery_unknown) }}{% endif %}
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Deliverability.
+
+   An email that "went out" is not yet an email that arrived. The screen
+   answers "do my emails arrive" with what can be learned without
+   asking the recipient: how the domain looks from outside, whether it is on
+   blocklists, what mail services report and where an email
+   sent to yourself lands.
+
+   One card per domain. At the top, what needs doing; the details are
+   collapsed: they are opened when something is wrong.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.delivery_title }}</h1>
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body">
+        {% if not domains %}
+        {{ ui.empty(t.delivery_none, t.delivery_none_hint, "shield") }}
+        {% endif %}
+
+        {% for d in domains %}
+        <section class="card" data-domain="{{ d.name }}">
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">
+              <span class="truncate">{{ d.name }}</span>
+              {% if not d.known %}{{ ui.badge(t.dns_checking) }}
+              {% elif d.gaps %}{{ ui.badge(t.delivery_gaps ~ " " ~ (d.gaps | length), "bad" if d.listed else "warn") }}
+              {% else %}{{ ui.badge(t.dns_ok, "ok") }}{% endif %}
+            </h2>
+            <div class="cluster gap-2">
+              {% if d.checked %}<span class="muted nowrap wide-only">{{ t.delivery_checked_at }} {{ d.checked }}</span>{% endif %}
+              <form method="post" action="/delivery/check">
+                <input type="hidden" name="domain" value="{{ d.name }}">
+                <button class="btn btn--sm btn--outline" type="submit">{{ ui.icon("refresh") }}<span>{{ t.delivery_check }}</span></button>
+              </form>
+            </div>
+          </header>
+
+          {# What to do comes before the numbers: that is why the screen is opened.
+             As one block, from the main to the minor: five bars
+             in a row read as five troubles of equal weight. #}
+          {% if d.gaps %}
+          <div class="notice notice--{{ 'bad' if d.listed else 'warn' }} gaps" role="status">
+            {{ ui.icon("alert") }}
+            <ul class="notice__text gaps__list">
+              {% for gap in d.gaps %}<li>{{ gap }}</li>{% endfor %}
+            </ul>
+          </div>
+          {% endif %}
+
+          {# The domain's week as one quiet row: no tiles, the problems are above. #}
+          <div class="kpis kpis--flush">
+            {{ ui.kpi(d.sent, t.delivery_sent_week) }}
+            {{ ui.kpi(d.bounce_rate ~ "%" if d.sent else 0, t.delivery_bounced_week) }}
+            {{ ui.kpi(d.dmarc.rate ~ "%" if d.dmarc.total else 0, t.delivery_dmarc_rate) }}
+            {{ ui.kpi(d.listed, t.delivery_listed_count) }}
+          </div>
+
+          {% if d.known %}
+          {# ── Domain records ─────────────────────────────────────── #}
+          <details class="fold"{% if d.gaps %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.dns_title }}</span></summary>
+            <div class="fold__body stack gap-3">
+              <div class="table table--records">
+                {% for r in d.records %}
+                <div class="table__row">
+                  <span class="table__cell table__cell--main">{{ r.name }}</span>
+                  <span class="table__cell mono">{{ r.value if r.value else t.dns_absent }}</span>
+                  <span class="table__cell table__cell--acts">
+                    {% if r.state == "ok" %}{{ ui.badge(t.delivery_ok, "ok") }}
+                    {% elif r.state == "warn" %}{{ ui.badge(t.delivery_weak, "warn") }}
+                    {% elif r.state == "unsure" %}{{ ui.badge(t.delivery_unsure, "warn") }}
+                    {% elif r.state == "bad" %}{{ ui.badge(t.dns_missing, "bad") }}
+                    {% else %}{{ ui.badge(t.delivery_optional) }}{% endif %}
+                  </span>
+                </div>
+                {% endfor %}
+              </div>
+              {% for r in d.records %}{% if r.note %}<p class="card__hint">{{ t[r.note] }}</p>{% endif %}{% endfor %}
+              <p class="card__hint">{{ t.dns_hint }}</p>
+            </div>
+          </details>
+
+          {# ── Server address and blocklists ─────────────────────── #}
+          <details class="fold"{% if d.listed %} open{% endif %}>
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span>{{ t.delivery_lists }}</span>
+              {% if d.listed %}{{ ui.badge(t.delivery_listed ~ ": " ~ d.listed, "bad") }}{% endif %}
+              {% if d.unknown %}{{ ui.badge(t.delivery_unknown ~ ": " ~ d.unknown) }}{% endif %}
+            </summary>
+            <div class="fold__body stack gap-4">
+              {% for a in d.addresses %}
+              <div class="stack gap-2">
+                <p class="card__hint">
+                  <span class="mono">{{ a.ip }}</span> ·
+                  {% if a.ptr %}{{ t.delivery_ptr }} <span class="mono">{{ a.ptr }}</span>{% if not a.confirmed %} — {{ t.delivery_ptr_mismatch }}{% endif %}
+                  {% else %}{{ t.delivery_ptr_none }}{% endif %}
+                </p>
+                <div class="table table--lists">
+                  {% for l in a.lists %}
+                  <div class="table__row">
+                    <span class="table__cell table__cell--main">{% if l.about and l.verdict == "listed" %}<a class="link" href="{{ l.about }}" target="_blank" rel="noopener noreferrer">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</span>
+                    <span class="table__cell table__cell--acts">{{ verdict(l, t) }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+              {% else %}
+              <p class="card__hint">{{ t.delivery_no_address }}</p>
+              {% endfor %}
+
+              <div class="stack gap-2">
+                <p class="card__hint">{{ t.delivery_domain_lists }}</p>
+                <div class="table table--lists">
+                  {% for l in d.lists %}
+                  <div class="table__row">
+                    <span class="table__cell table__cell--main">{% if l.about and l.verdict == "listed" %}<a class="link" href="{{ l.about }}" target="_blank" rel="noopener noreferrer">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</span>
+                    <span class="table__cell table__cell--acts">{{ verdict(l, t) }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+              {% if d.unknown %}<p class="card__hint">{{ t.delivery_unknown_hint }}</p>{% endif %}
+            </div>
+          </details>
+
+          {# ── DMARC reports ──────────────────────────────────────── #}
+          <details class="fold"{% if d.dmarc.failed %} open{% endif %}>
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span>{{ t.delivery_dmarc }}</span>
+              {% if d.dmarc.total %}<span class="muted">{{ d.dmarc.total }} · {{ d.dmarc.rate }}%</span>{% endif %}
+            </summary>
+            <div class="fold__body stack gap-3">
+              {% if d.dmarc.total %}
+              <p class="card__hint">
+                {{ t.delivery_dmarc_total }} {{ d.dmarc.total }} · {{ t.delivery_dmarc_passed }} {{ d.dmarc.passed }} ·
+                {{ t.delivery_dmarc_failed }} {{ d.dmarc.failed }} · {{ t.delivery_dmarc_last }} {{ d.dmarc.last }}
+              </p>
+              {% if d.dmarc.failing %}
+              <div class="table table--sources">
+                <div class="table__row table__row--head">
+                  <span class="caps">{{ t.delivery_source }}</span><span class="caps steps__num">{{ t.delivery_letters }}</span><span class="caps steps__num">{{ t.delivery_fate }}</span>
+                </div>
+                {% for f in d.dmarc.failing %}
+                <div class="table__row">
+                  <span class="table__cell table__cell--main mono">{{ f.ip }}</span>
+                  <span class="table__cell table__cell--num">{{ f.count }}</span>
+                  <span class="table__cell table__cell--num">{{ t["delivery_fate_" ~ f.disposition] or f.disposition }}</span>
+                </div>
+                {% endfor %}
+              </div>
+              <p class="card__hint">{{ t.delivery_dmarc_failing_hint }}</p>
+              {% endif %}
+              <p class="card__hint">{{ t.delivery_dmarc_from }} {% for o in d.dmarc.orgs %}{{ o.org }} — {{ o.count }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+              {% elif d.dmarc.reports_to %}
+              <p class="card__hint">{{ t.delivery_dmarc_wait }} <span class="mono">{{ d.dmarc.reports_to }}</span></p>
+              {% else %}
+              <p class="card__hint">{{ t.delivery_dmarc_off }}</p>
+              {% endif %}
+            </div>
+          </details>
+          {% endif %}
+
+          {# ── Your own link domain ─────────────────────────────────────
+             An email's links, counter and unsubscribe on the sender's
+             domain name, not on the installation's shared address. The name goes into
+             emails only while the installation itself can reach it; if it cannot,
+             the section is open and says why. #}
+          <details class="fold" data-link="{{ d.name }}"{% if d.link.host and not d.link.works %} open{% endif %}>
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}<span>{{ t.link_title }}</span>
+              {% if d.link.works %}{{ ui.badge(d.link.host, "ok") }}
+              {% elif d.link.host %}{{ ui.badge(t.link_off, "warn") }}{% endif %}
+            </summary>
+            <div class="fold__body stack gap-3">
+              {% if d.link.works %}
+              <p class="card__hint" data-link-state>{{ t.link_works | replace("{domain}", d.name) | replace("{host}", d.link.host) }}{% if d.link.checked %} {{ t.link_checked_at }} {{ d.link.checked }}.{% endif %}</p>
+              {% if d.link.shaky %}{{ ui.notice(t.link_shaky ~ " " ~ d.link.why, "warn", "alert") }}{% endif %}
+              {% elif d.link.host %}
+              {{ ui.notice(d.link.why or t.link_off, "warn", "alert") }}
+              {% else %}
+              <p class="card__hint">{{ d.link.hint }}</p>
+              {% endif %}
+
+              {% if d.link.may %}
+              <form class="form" method="post" action="/delivery/link" data-link-form>
+                <input type="hidden" name="domain" value="{{ d.name }}">
+                {{ ui.field(t.link_host, "host", d.link.host, "text", "link." ~ d.name, "", true, false, "off") }}
+                <div class="form__foot">
+                  {# A connected name gets rechecked; a new one gets connected. #}
+                  <button class="btn {{ 'btn--outline' if d.link.works else 'btn--primary' }}" type="submit" name="action" value="set">{{ t.link_recheck if d.link.host else t.link_check }}</button>
+                  {% if d.link.host %}
+                  <button class="btn btn--outline" type="submit" name="action" value="drop" formnovalidate>{{ t.link_drop }}</button>
+                  {% endif %}
+                </div>
+              </form>
+              {% endif %}
+              <div class="stack gap-1" data-link-how>
+                <p class="card__hint">{{ t.link_how }}</p>
+                {% for step in d.link.steps %}<p class="card__hint">{{ loop.index }}. {{ step }}</p>{% endfor %}
+              </div>
+            </div>
+          </details>
+
+          {# ── Delivery test ─────────────────────────────────── #}
+          <div class="cluster gap-2 probe__start">
+            {% for b in d.boxes %}
+            <form method="post" action="/delivery/probe">
+              <input type="hidden" name="account_id" value="{{ b.id }}">
+              <button class="btn btn--sm btn--outline tone-{{ b.tone }}" type="submit"{% if not seeds %} disabled{% endif %}>
+                {{ ui.icon("send") }}<span class="truncate">{{ t.delivery_probe }} {{ b.email }}</span>
+              </button>
+            </form>
+            {% endfor %}
+          </div>
+        </section>
+        {% endfor %}
+
+        {% if domains %}
+        {# ── Where the test emails landed ────────────────────────────── #}
+        <section class="card" id="probes" data-probes>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.delivery_probes }}</h2>
+            <span class="card__more">{{ probes | length }}</span>
+          </header>
+          <p class="card__hint">{{ t.delivery_probes_hint }}{% if not seeds %} {{ t.delivery_probes_no_seeds }}{% endif %}</p>
+
+          {% if probes %}
+          <div class="table table--probes">
+            <div class="table__row table__row--head">
+              <span class="caps">{{ t.delivery_from }}</span><span class="caps">{{ t.delivery_to }}</span><span class="caps">{{ t.delivery_where }}</span><span class="caps">{{ t.delivery_auth }}</span><span class="caps steps__num">{{ t.delivery_when }}</span>
+            </div>
+            {% for p in probes %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main truncate">{{ p.from }}</span>
+              <span class="table__cell truncate">{{ p.to }}</span>
+              <span class="table__cell">
+                {% if p.verdict == "inbox" %}{{ ui.badge(t.delivery_in_inbox, "ok") }}
+                {% elif p.verdict == "spam" %}{{ ui.badge(t.delivery_in_spam, "bad") }}
+                {% elif p.verdict == "missing" %}{{ ui.badge(t.delivery_missing, "bad") }}
+                {% elif p.verdict == "other" %}{{ ui.badge(t.delivery_in_other, "warn") }}
+                {% else %}{{ ui.badge(t.delivery_waiting) }}{% endif %}
+              </span>
+              <span class="table__cell cluster gap-1">
+                {{ ui.auth_badge("SPF", p.spf, t) }}{{ ui.auth_badge("DKIM", p.dkim, t) }}{{ ui.auth_badge("DMARC", p.dmarc, t) }}
+              </span>
+              <span class="table__cell table__cell--num table__cell--meta">{{ p.when }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </section>
+
+        {# ── Spamhaus key ─────────────────────────────────────────── #}
+        {% if admin %}
+        <section class="card" id="spamhaus">
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2"><span>Spamhaus</span>{{ ui.badge(t.delivery_key_on if has_key else t.delivery_key_off, "ok" if has_key else "") }}</h2>
+          </header>
+          <p class="card__hint">{{ t.delivery_key_hint }}</p>
+          <form class="form" method="post" action="/delivery/key">
+            <div class="form__row">
+              {{ ui.field(t.delivery_key, "key", "", "password", t.delivery_key_set if has_key else "", "", false, false, "off") }}
+              <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              {% if has_key %}<button class="btn btn--outline" type="submit" name="action" value="drop">{{ t.delivery_key_drop }}</button>{% endif %}
+            </div>
+          </form>
+        </section>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

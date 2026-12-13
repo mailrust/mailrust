@@ -1,0 +1,106 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ A search landing page, built from words alone ═══════════════════════════
+   One template for every page of the semantic core (seo/semantic-core.md): the
+   product pages, the alternatives and the uses. The page is `w.landings[address]`:
+   n, label, kicker, title, lead, sections, cta. A section has a `type`:
+     shot     text, facts and a product screen
+     cells    cards in 2, 3 or 4 columns (a third item is a command, shown as code)
+     facts    questions on the left side, answers in rows
+     compare  a table; the first tool is mailrust, in the brand colour
+     links    cards that lead to other pages (the hubs)
+     faq      questions that open
+   Every claim about mailrust is in the product today; every claim about another tool
+   comes from its own site, with the month it was checked in the section note. #}
+{% set page = landing %}
+{{ p.pagehead("lp", page.n, page.label, page.kicker, page.title, page.lead, w, cmd=page.cmd, tool=page.tool, check=check) }}
+{% if page.tool and check and check.domain %}{% include "site/checkup.html" %}{% endif %}
+
+{% for s in page.sections %}
+{% set id = "s" ~ loop.index %}
+{% set n = "0" ~ loop.index %}
+{% if s.type == "faq" %}
+<section class="frame sheet" aria-labelledby="{{ id }}-title">
+  {{ p.crosses() }}
+  <div class="sheet__part">
+    <div class="sheet__head">{{ p.head(n, s.kicker, s.title, id, "sm") }}</div>
+    <div class="faq">
+      {% for qa in s["items"] %}
+      <details class="faq__item"{% if loop.first %} open{% endif %}>
+        <summary class="faq__q"><span>{{ qa[0] }}</span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.4"/></svg></summary>
+        <div class="faq__body"><p class="faq__a">{{ qa[1] }}</p></div>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="frame section" aria-labelledby="{{ id }}-title">
+  {{ p.crosses() }}
+  {% if s.type == "shot" %}
+  <div class="wrap split">
+    <div>
+      {{ p.head(n, s.kicker, s.title, id) }}
+      {% if s.lead %}<p class="lead">{{ s.lead }}</p>{% endif %}
+      {% if s.facts %}
+      <div class="facts facts--gap">
+        {% for row in s.facts %}<div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="device">
+      {{ p.device_bar(w.hero_address) }}
+      {{ p.shot(s.shot, s.alt, true) }}
+    </div>
+  </div>
+  {% elif s.type == "facts" %}
+  <div class="wrap split split--top">
+    <div>
+      {{ p.head(n, s.kicker, s.title, id) }}
+      {% if s.lead %}<p class="lead">{{ s.lead }}</p>{% endif %}
+    </div>
+    <div class="facts facts--big">
+      {% for row in s.rows %}<div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>{% endfor %}
+    </div>
+  </div>
+  {% elif s.type == "compare" %}
+  <div class="wrap">
+    {{ p.head(n, s.kicker, s.title, id) }}
+    {% if s.lead %}<p class="lead">{{ s.lead }}</p>{% endif %}
+    {{ p.compare(id, s.tools, s.rows) }}
+    {% if s.note %}<p class="compare__note">{{ s.note }}</p>{% endif %}
+  </div>
+  {% else %}
+  <div class="wrap">
+    {{ p.head(n, s.kicker, s.title, id) }}
+    {% if s.lead %}<p class="lead">{{ s.lead }}</p>{% endif %}
+    {# Four cards sit two by two: three columns would leave a hole. #}
+    <div class="grid grid--{{ s.cols or (2 if s['items'] | length in [2, 4] else 3) }}">
+      {% for item in s["items"] %}
+      {% if s.type == "links" %}
+      <a class="cell cell--fact cell--link" href="{{ item[1] }}">
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[2] }}</p>
+        <span class="cell__go" aria-hidden="true">→</span>
+      </a>
+      {% else %}
+      <article class="cell cell--fact">
+        {% if s.numbered %}<span class="cell__n">0{{ loop.index }}</span>{% endif %}
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[1] }}</p>
+        {% if item[2] %}<code class="snippet">{{ item[2] }}</code>{% endif %}
+      </article>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endfor %}
+
+{{ p.closing(page.cta[0], page.cta[1], w, lead=page.cta[2]) }}
+{% endblock %}

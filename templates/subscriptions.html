@@ -1,0 +1,111 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.subs_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Subscriptions.
+
+   All newsletters in a list: who writes, how much they wrote, when the last
+   time was. Each can be unsubscribed from its own email too, but the email has
+   to be found first; here they are grouped by sender, and whoever writes
+   more often is higher.
+
+   An unsubscribe goes to the sender and cannot be taken back, so it is
+   asked about. Everything else (moving emails to the bin, blocking) is
+   done at once and can be undone, as everywhere.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main main--mail">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.subs_title }}</h1>
+        <span class="topbar__meta">{{ count_line }}</span>
+      </div>
+    </header>
+
+    <ol class="subs" data-book>
+      {% for s in rows %}
+      <li class="subs__item{% if s.off %} is-off{% endif %}">
+        {{ ui.avatar(s.initial, s.tone, "", "sm") }}
+        <a class="subs__name truncate" href="{{ s.latest }}">{{ s.title }}</a>
+        {# The address is not written twice: without a name it already stands in its place. #}
+        <span class="subs__addr truncate">{% if s.named %}{{ s.address }}{% endif %}</span>
+        <span class="subs__meta">
+          {{ s.letters }}{% if s.unread %} · {{ t.subs_unread }} {{ s.unread }}{% endif %} · {{ s.last }}
+        </span>
+
+        {# What has already been done with this newsletter. "Still writing" means the request
+           to unsubscribe went out long ago and emails keep coming: blocking is all that is left. #}
+        <span class="subs__state">
+          {% if s.blocked %}{{ ui.badge(t.subs_blocked, "bad") }}
+          {% elif s.still %}{{ ui.badge(t.subs_still, "warn") }}
+          {% elif s.off %}{{ ui.badge(t.subs_off ~ " " ~ s.off, "ok") }}{% endif %}
+        </span>
+
+        <span class="subs__acts">
+          {# Unsubscribe. By request or by email we do it ourselves; only through
+             the sender's website does the person go there themselves and see where. #}
+          {% if not s.off %}
+          {% if s.how == "link" %}
+          <a class="btn btn--sm btn--outline" href="{{ s.site }}" target="_blank" rel="noopener noreferrer nofollow">
+            {{ ui.icon("external") }}<span>{{ t.unsub_site }}</span>
+          </a>
+          {% else %}
+          <form method="post" action="/subscriptions/off" data-live
+                data-confirm="{{ t.subs_off_confirm }}" data-confirm-yes="{{ t.unsubscribe }}">
+            <input type="hidden" name="address" value="{{ s.address }}">
+            <button class="btn btn--sm btn--outline" type="submit">{{ ui.icon("mail-off") }}<span>{{ t.unsubscribe }}</span></button>
+          </form>
+          {% endif %}
+          {% endif %}
+
+          {{ ui.icon_link(s.find, "mail", t.subs_show, "btn--sm", "left") }}
+
+          {% call ui.menu("more", t.letter_more, "", "btn btn--icon btn--sm", "right", "left") %}
+            <form method="post" action="/subscriptions/sweep" data-live>
+              <input type="hidden" name="address" value="{{ s.address }}">
+              <button class="pop__item" type="submit">{{ ui.icon("trash") }}<span>{{ t.subs_sweep }}</span></button>
+            </form>
+            <form method="post" action="/subscriptions/block" data-live>
+              <input type="hidden" name="address" value="{{ s.address }}">
+              {% if s.blocked %}
+              <input type="hidden" name="mode" value="off">
+              <button class="pop__item" type="submit">{{ ui.icon("undo") }}<span>{{ t.letter_unblock }}</span></button>
+              {% else %}
+              <button class="pop__item pop__item--danger" type="submit">{{ ui.icon("spam") }}<span>{{ t.letter_block }}</span></button>
+              {% endif %}
+            </form>
+          {% endcall %}
+        </span>
+      </li>
+      {% else %}
+      <li class="subs__wide">{{ ui.empty(t.subs_empty, t.subs_empty_hint, "mail-off") }}</li>
+      {% endfor %}
+    </ol>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {# Removed newsletter emails can be brought back, as after any action
+     on emails. #}
+  {% if revert %}
+  {% call ui.toast_act("/messages/undo", revert.label, t.undo_action, t.toast_close, look.grace, revert.count, 0, "", "trash") %}
+    <input type="hidden" name="token" value="{{ revert.token }}">
+    <input type="hidden" name="back" value="/subscriptions">
+  {% endcall %}
+  {% endif %}
+
+  {% if undone == "1" %}{{ ui.toast(t.undo_done, t.toast_close, "undo") }}
+  {% elif undone == "0" %}{{ ui.toast(t.undo_expired, t.toast_close, "clock") }}{% endif %}
+
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if fail %}{{ ui.toast(t.action_failed ~ " " ~ fail, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

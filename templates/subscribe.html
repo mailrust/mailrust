@@ -1,0 +1,54 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ list_name if list_name else t.join_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# The subscribe page: seen not by our user but by a future subscriber.
+   One question, one button, nothing from our interface: no sign-in, no
+   links inside. Words in the list's language.
+
+   Opening the link from the email does not yet confirm the subscription: links
+   are opened by mail filters too. The button confirms. #}
+<main class="lone" data-join="{{ stage }}">
+  {{ ui.brand(t.app_name) }}
+  <div class="lone__body">
+    {% if stage == "form" %}
+    <h1 class="lone__title">{{ list_name }}</h1>
+    <p class="lone__text">{{ t.join_text }}</p>
+    {% if trouble %}{{ ui.notice(trouble, "bad", "alert") }}{% endif %}
+    <form class="form joinform" method="post" action="/s/{{ key }}">
+      {{ ui.field(t.join_email, "email", "", "email", "name@example.com", "", true, false, "email", true) }}
+      {{ ui.field(t.join_name, "name", "", "text", "", "", false, false, "name") }}
+      {# A field not for people: only a robot sees and fills it. #}
+      <input class="joinform__trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.join_button }}</button></div>
+    </form>
+    <p class="lone__note">{{ t.join_confirm_note if confirm else t.join_leave_note }}</p>
+
+    {% elif stage == "check" %}
+    <h1 class="lone__title">{{ t.join_check }}</h1>
+    <p class="lone__text">{{ t.join_check_text }}</p>
+
+    {% elif stage == "confirm" %}
+    <h1 class="lone__title">{{ t.join_confirm }}</h1>
+    <p class="lone__text">{{ t.join_confirm_text }} <strong>{{ list_name }}</strong></p>
+    <form method="post" action="/s/c/{{ token }}">
+      <button class="btn btn--primary" type="submit">{{ t.join_confirm_yes }}</button>
+    </form>
+
+    {% elif stage == "in" %}
+    <h1 class="lone__title">{{ t.join_in }}</h1>
+    <p class="lone__text">{{ t.join_in_text }} <strong>{{ list_name }}</strong></p>
+
+    {% elif stage == "closed" %}
+    <h1 class="lone__title">{{ list_name }}</h1>
+    <p class="lone__text">{{ t.join_closed }}</p>
+
+    {% else %}
+    <h1 class="lone__title">{{ t.join_unknown }}</h1>
+    <p class="lone__text">{{ t.join_unknown_text }}</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

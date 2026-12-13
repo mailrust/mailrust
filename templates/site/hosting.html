@@ -1,0 +1,40 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ For hosting providers ═══════════════════════════════════════════════════════
+   What works today is kept apart from what is "in progress": a hosting provider
+   buys for years, and must not be promised what is not built. Prices in words,
+   without numbers, until they are approved. #}
+{{ p.pagehead("ho", "004", "Hosting", w.ho_kicker, w.ho_title, w.ho_lead, w) }}
+
+<section class="frame section" aria-labelledby="now-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("01", w.ho_now_kicker, w.ho_now_title, "now") }}
+    <div class="grid grid--4">
+      {% for item in w.ho_now %}
+      <article class="cell cell--fact">
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[1] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="next-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>{{ p.head("02", w.ho_next_kicker, w.ho_next_title, "next") }}</div>
+    <div class="facts">
+      {% for item in w.ho_next %}
+      <div class="facts__row"><span class="facts__name">{{ item[0] }}<span class="tag tag--inline">{{ w.soon }}</span></span><span class="facts__value">{{ item[1] }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{{ p.closing(w.ho_terms_kicker, w.ho_terms_title, w, note=w.ho_kicker, href=w.contact_hosting, label=w.ho_terms_cta, lead=w.ho_terms_lead) }}
+{% endblock %}

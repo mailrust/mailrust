@@ -1,0 +1,10 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ Pricing: the plans on their own page, so the menu links to a page, not an anchor. #}
+{{ p.pagehead("pr", "008", "Pricing", w.pr_kicker, w.pricing_title, w.pr_lead, w) }}
+{% include "site/plans.html" %}
+{{ p.closing(w.final_kicker, w.cta_title, w, lead=w.cta_lead) }}
+{% endblock %}

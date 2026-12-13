@@ -1,0 +1,203 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.stats_title }} — {{ t.app_name }}{% endblock %}
+
+{# A tile: the period's number, a caption and in small print how it differs
+   from the previous period and what the share was computed from. #}
+{% macro tile(x) %}
+<div class="stat{% if x.zero %} is-zero{% endif %}{% if x.value | length > 7 %} stat--long{% endif %}" data-tile="{{ x.key }}">
+  <span class="stat__value">{{ x.value }}</span>
+  <span class="stat__label">{{ x.label }}</span>
+  {% if x.delta or x.note %}
+  <span class="stat__more">
+    {% if x.delta %}<span class="stat__delta" data-turn="{{ x.turn }}">{{ x.delta }}</span>{% endif %}
+    {% if x.note %}<span class="stat__note">{{ x.note }}</span>{% endif %}
+  </span>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{# A chart over time. Bars as a drawing: height here is data, not
+   decoration. Every division is a target the full height of the drawing: a low
+   bar cannot be hit with a finger. The script writes the selected division's numbers
+   as a line under the chart; while nothing is selected, it shows the peak. #}
+{% macro chart(x, t) %}
+<section class="card stats board__{{ x.span }}" data-chart="{{ x.key }}">
+  <header class="card__head">
+    <h2 class="card__title">{{ x.title }}</h2>
+    {% if x.legend | length > 1 and not x.empty %}
+    <span class="plot__legend">
+      {% for s in x.legend %}
+      <span class="cluster gap-2"><span class="dot plot__key plot__key--{{ s.tone }}"></span>{{ s.label }}</span>
+      {% endfor %}
+    </span>
+    {% endif %}
+  </header>
+  {% if x.empty %}
+  {{ ui.empty(t.stats_empty, "", "", true) }}
+  {% else %}
+  <div class="plot" data-plot>
+    <svg class="plot__art" viewBox="0 0 {{ x.width }} {{ x.height }}" preserveAspectRatio="none" role="img" aria-label="{{ x.title }}. {{ x.rest }}">
+      {% for slot in x.slots %}
+      <g class="plot__slot" data-read="{{ slot.read }}">
+        <rect class="plot__hit" x="{{ slot.x }}" y="0" width="100" height="{{ x.height }}"/>
+        {% for bar in slot.bars %}
+        <rect class="plot__bar plot__bar--{{ bar.tone }}" x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.w }}" height="{{ bar.h }}"/>
+        {% endfor %}
+      </g>
+      {% endfor %}
+    </svg>
+    <ol class="plot__axis" aria-hidden="true">
+      {% for slot in x.slots %}<li class="plot__tick">{% if slot.tick %}<span>{{ slot.label }}</span>{% endif %}</li>{% endfor %}
+    </ol>
+    <p class="plot__read" data-plot-read data-rest="{{ x.rest }}">{{ x.rest }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{# A table: name and numbers. Under the name a quiet line (the address under
+   the name) and a share bar. In a narrow block the numbers move under the name, and
+   the column captions move to the numbers themselves. #}
+{% macro grid(x, t) %}
+{% set n = x.cols | length %}
+<section class="card stats board__{{ x.span }}" data-table="{{ x.key }}">
+  <header class="card__head">
+    <h2 class="card__title">{{ x.title }}</h2>
+    {% if x.more %}<a class="card__more" href="{{ x.more }}">{{ x.more_label }}</a>{% endif %}
+  </header>
+  {% if x.hint %}<p class="card__hint">{{ x.hint }}</p>{% endif %}
+  {% if x.rows %}
+  <div class="table nums nums--{{ n }}{% if n >= 4 %} nums--many{% elif n == 3 %} nums--some{% endif %}">
+    <div class="table__row table__row--head">
+      <span class="table__cell table__cell--meta">{{ x.name }}</span>
+      {% for col in x.cols %}<span class="table__cell table__cell--meta table__cell--num">{{ col }}</span>{% endfor %}
+    </div>
+    {% for row in x.rows %}
+    {% if row.href %}<a class="table__row nums__row board__row" href="{{ row.href }}">{% else %}<div class="table__row nums__row">{% endif %}
+      <span class="table__cell table__cell--main nums__name">
+        <span class="truncate">{{ row.name }}</span>
+        {% if row.note %}<span class="nums__note truncate">{{ row.note }}</span>{% endif %}
+        {% if x.bars %}
+        <svg class="meter" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="meter__fill" width="{{ row.share }}" height="4"/></svg>
+        {% endif %}
+      </span>
+      {% for cell in row.cells %}
+      <span class="table__cell table__cell--num{% if cell.quiet %} nums__quiet{% endif %}" data-label="{{ x.cols[loop.index0] }}">{{ cell.text }}</span>
+      {% endfor %}
+    {% if row.href %}</a>{% else %}</div>{% endif %}
+    {% endfor %}
+  </div>
+  {% else %}
+  {{ ui.empty(x.empty, "", "", true) }}
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Analytics.
+
+   One screen for all the mail: a tab is a section, the period is one for all.
+   Every number stands against the same number for the previous equal period:
+   "a hundred emails" says nothing until you know that a month ago there
+   were fifty.
+
+   The screen is built from three kinds of blocks: tiles, chart, table. Which
+   blocks are in which tab is decided by the server; here they are only drawn, and
+   the server builds the export file from the same list.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main main--mail" data-stats="{{ tab }}">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.stats_title }}</h1>
+        <span class="topbar__meta">{{ range }}</span>
+      </div>
+    </header>
+
+    {# A bar as above the email list: on the left which section, on the right over
+       which period and "download as a file". #}
+    <div class="strip">
+      <div class="strip__idle">
+        <nav class="tabs tabs--kinds" aria-label="{{ t.stats_title }}">
+          {% for x in tabs %}
+          <a class="tab{% if x.on %} is-on{% endif %}" href="{{ x.href }}" data-tab="{{ x.key }}"{% if x.on %} aria-current="page"{% endif %}>{{ x.label }}</a>
+          {% endfor %}
+        </nav>
+      </div>
+      <div class="strip__tail">
+        {# The weekly report: the same numbers by email on Mondays. The client
+           puts it into the inbox itself, without other servers and spam filters. #}
+        {% if report_boxes %}
+        {% call ui.menu("mail", t.weekly_title, "", "btn btn--icon btn--sm", "right pad", "left") %}
+          <form class="stack gap-3 report" method="post" action="/analytics/report" data-report="{{ 'on' if report_on else 'off' }}">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="hidden" name="days" value="{{ days }}">
+            <p class="section__hint">{{ t.weekly_hint }}</p>
+            {% if report_boxes | length > 1 %}
+            {{ ui.pick_box("account_id", report_boxes, report_box) }}
+            {% else %}
+            <input type="hidden" name="account_id" value="{{ report_boxes[0].id }}">
+            {% endif %}
+            <div class="cluster gap-2">
+              {% if report_on %}
+              <button class="btn btn--outline" type="submit" name="action" value="off">{{ t.weekly_off }}</button>
+              {% else %}
+              <button class="btn btn--primary" type="submit" name="action" value="on">{{ t.weekly_on }}</button>
+              {% endif %}
+              <button class="btn" type="submit" name="action" value="now">{{ t.weekly_now }}</button>
+            </div>
+          </form>
+        {% endcall %}
+        {% endif %}
+        {% call ui.menu("calendar", t.stats_period, period, "btn btn--sm", "right", "right") %}
+          {% for p in periods %}
+          {{ ui.menu_link(p.href, p.label, "", p.on, 'data-period="' ~ p.key ~ '"') }}
+          {% endfor %}
+        {% endcall %}
+        {{ ui.icon_link(export, "download", t.stats_export, "btn--sm", "left", "download data-export") }}
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="page__body board">
+        {% for block in blocks %}
+        {% if block.is == "tiles" %}
+        <section class="card stats board__full" data-tiles="{{ block.key }}">
+          <header class="card__head stats__head">
+            <h2 class="card__title">{{ block.title }}</h2>
+            <span class="stats__vs">{{ t.stats_vs }}</span>
+          </header>
+          <div class="funnel funnel--flush funnel--{{ block.tiles | length }}">
+            {% for x in block.tiles %}{{ tile(x) }}{% endfor %}
+          </div>
+        </section>
+        {% elif block.is == "chart" %}
+        {{ chart(block, t) }}
+        {% elif block.is == "table" %}
+        {{ grid(block, t) }}
+        {% elif block.is == "note" %}
+        <section class="card board__full" data-note="{{ block.key }}">
+          {{ ui.empty(block.title, block.hint, "", true) }}
+          {% if block.href %}
+          <div><a class="btn btn--outline" href="{{ block.href }}">{{ block.action }}</a></div>
+          {% endif %}
+        </section>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

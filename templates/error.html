@@ -1,0 +1,18 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ code }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# The error page: not found, did not work. Our own page, not the browser's bare
+   line: the person has to understand what happened and see where to go. #}
+<main class="lone">
+  {{ ui.brand(t.app_name, "/mail") }}
+  <div class="lone__body">
+    <p class="lone__code">{{ code }}</p>
+    <h1 class="lone__title">{{ title }}</h1>
+    <p class="lone__text">{{ text }}</p>
+    <a class="btn btn--primary" href="/mail">{{ ui.icon("arrow-left") }}<span>{{ t.error_back }}</span></a>
+  </div>
+</main>
+{% endblock %}

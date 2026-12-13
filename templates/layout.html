@@ -1,0 +1,227 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+<!DOCTYPE html>
+{# Theme, density and the email pane size are in the markup right away: the
+   server sets them from the cookie. There is no script in the head: the page forbids
+   inline scripts entirely. #}
+<html lang="{{ locale }}" data-theme="{{ look.theme }}" data-density="{{ look.density }}" data-reader="{{ look.reader }}" data-after="{{ look.after }}" data-corner="{{ look.corner }}" data-plate="{{ look.plate }}" data-grace="{{ look.grace }}" data-tabs="{{ look.tabs }}" data-swiperight="{{ look.swiperight }}" data-swipeleft="{{ look.swipeleft }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}{{ t.app_name }}{% endblock %}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark light">
+  {# Fonts load early: text must not be redrawn a second time
+     when the file finally arrives. #}
+  <link rel="preload" href="/assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+  {# Everything for installing to the home screen. #}
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#101011">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/static/favicon-16.png" sizes="16x16" type="image/png">
+
+  <link rel="stylesheet" href="/assets/app.css?v={{ asset_version }}">
+  <script src="/assets/app.js?v={{ asset_version }}" defer></script>
+</head>
+<body>
+{% include "icons.html" %}
+
+{% block body %}{% endblock %}
+
+{# A viewer over the screen: an email attachment, a newsletter preview. The file
+   is shown, not downloaded: peeking into an invoice must not
+   need disk space and someone else's program. The content is served in a
+   sandbox: see the response headers. #}
+<div class="peek" hidden data-peek>
+  <div class="peek__bar">
+    <span class="peek__name" data-peek-name></span>
+    <a class="btn btn--sm btn--outline" data-peek-save download>
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-download"/></svg><span>{{ t.file_save }}</span>
+    </a>
+    <button class="btn btn--icon" type="button" data-peek-close aria-label="{{ t.reader_close }}">
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="peek__stage" data-peek-stage></div>
+</div>
+
+{# Toast lines: the outcome of an action and, while there is time, "undo".
+   One stack per page, always present, even empty: the script puts
+   its lines into it too. The corner it sits in is an attribute of the root. #}
+<div class="toasts" role="region" aria-label="{{ t.toast_title }}" data-toast-stack>
+  {% block toasts %}{% endblock %}
+  {# Once after an update: what version runs now and where to read what changed. #}
+  {% if shell is defined and shell.news %}
+  {% import "components.html" as ui %}
+  <div class="toast" role="status" data-toast data-news data-life="20">
+    {{ ui.icon("spark", "toast__icon") }}
+    <span class="toast__text">{{ t.news_updated | replace("{version}", shell.news) }} · <a class="link" href="/docs/changelog">{{ t.news_what }}</a></span>
+    <button class="btn btn--icon btn--sm toast__close" type="button" data-toast-close aria-label="{{ t.toast_close }}">{{ ui.icon("close") }}</button>
+    <span class="toast__bar" aria-hidden="true"></span>
+  </div>
+  {% endif %}
+</div>
+
+{# Our own question instead of the system confirm and prompt: those have the browser's look,
+   the system language and not one pixel of ours. One dialog per page,
+   the script puts the text into it. #}
+<dialog class="dialog" data-dialog>
+  <form class="stack gap-4" method="dialog">
+    <h2 class="dialog__title" data-dialog-title></h2>
+    <p class="dialog__text" data-dialog-text hidden></p>
+    <input class="input" type="text" data-dialog-input hidden autocomplete="off">
+    <div class="dialog__foot">
+      <button class="btn btn--outline" type="submit" value="no" data-dialog-no>{{ t.dialog_cancel }}</button>
+      <button class="btn btn--primary" type="submit" value="yes" data-dialog-yes>{{ t.dialog_ok }}</button>
+    </div>
+  </form>
+</dialog>
+
+{# Keys. The five most used are printed in the status bar, the rest
+   have no room there: the full list opens with the question mark. #}
+<dialog class="dialog dialog--wide" data-keys>
+  <form class="stack gap-4" method="dialog">
+    <h2 class="dialog__title">{{ t.keys_title }}</h2>
+    <dl class="keys">
+      <dt class="keys__group caps">{{ t.keys_everywhere }}</dt>
+      <dt><kbd class="kbd">/</kbd></dt><dd>{{ t.key_search }}</dd>
+      <dt><kbd class="kbd">C</kbd></dt><dd>{{ t.key_compose }}</dd>
+      <dt><kbd class="kbd">Esc</kbd></dt><dd>{{ t.key_close }}</dd>
+      <dt><kbd class="kbd">Z</kbd></dt><dd>{{ t.key_undo }}</dd>
+      <dt><kbd class="kbd">?</kbd></dt><dd>{{ t.key_help }}</dd>
+
+      <dt class="keys__group caps">{{ t.keys_list }}</dt>
+      <dt><kbd class="kbd">J</kbd><kbd class="kbd">K</kbd></dt><dd>{{ t.key_move }}</dd>
+      <dt><kbd class="kbd">Enter</kbd></dt><dd>{{ t.key_open }}</dd>
+      <dt><kbd class="kbd">X</kbd></dt><dd>{{ t.key_pick }}</dd>
+      <dt><kbd class="kbd">E</kbd></dt><dd>{{ t.key_archive }}</dd>
+      <dt><kbd class="kbd">#</kbd></dt><dd>{{ t.key_trash }}</dd>
+      <dt><kbd class="kbd">!</kbd></dt><dd>{{ t.key_spam }}</dd>
+      <dt><kbd class="kbd">S</kbd></dt><dd>{{ t.key_flag }}</dd>
+
+      <dt class="keys__group caps">{{ t.keys_letter }}</dt>
+      <dt><kbd class="kbd">R</kbd></dt><dd>{{ t.key_reply }}</dd>
+      <dt><kbd class="kbd">A</kbd></dt><dd>{{ t.key_reply_all }}</dd>
+      <dt><kbd class="kbd">F</kbd></dt><dd>{{ t.key_forward }}</dd>
+
+      <dt class="keys__group caps">{{ t.keys_editor }}</dt>
+      <dt><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Enter</kbd></dt><dd>{{ t.key_send }}</dd>
+    </dl>
+    <div class="dialog__foot">
+      <button class="btn btn--primary" type="submit">{{ t.dialog_ok }}</button>
+    </div>
+  </form>
+</dialog>
+
+{# Words the script says. A data block, not code: the browser
+   does not execute it. #}
+<script type="application/json" id="words">{
+  "draft_saving": {{ t.draft_saving | tojson }},
+  "addr_bad": {{ t.addr_bad | tojson }},
+  "addr_none": {{ t.addr_none | tojson }},
+  "addr_drop": {{ t.addr_drop | tojson }},
+  "subject_empty": {{ t.subject_empty | tojson }},
+  "subject_send": {{ t.subject_send | tojson }},
+  "picture_failed": {{ t.picture_failed | tojson }},
+  "picture_not_image": {{ t.picture_not_image | tojson }},
+  "picture_heavy": {{ t.picture_heavy | tojson }},
+  "picture_wait": {{ t.picture_wait | tojson }},
+  "emoji_recent": {{ t.emoji_recent | tojson }},
+  "assist_proofing": {{ t.assist_proofing | tojson }},
+  "assist_proof_clean": {{ t.assist_proof_clean | tojson }},
+  "assist_proof_done": {{ t.assist_proof_done | tojson }},
+  "assist_proof_take": {{ t.assist_proof_take | tojson }},
+  "assist_proof_skip": {{ t.assist_proof_skip | tojson }},
+  "react_sent": {{ t.react_sent | tojson }},
+  "react_failed": {{ t.react_failed | tojson }},
+  "undo_cancel": {{ t.undo_cancel | tojson }},
+  "dock_drop": {{ t.dock_drop | tojson }},
+  "dock_done": {{ t.dock_done | tojson }},
+  "draft_saved": {{ t.draft_saved | tojson }},
+  "notify_many": {{ t.notify_many | tojson }},
+  "notify_on": {{ t.notify_on | tojson }},
+  "notify_off": {{ t.notify_off | tojson }},
+  "passkey_failed": {{ t.passkey_failed | tojson }},
+  "told_passkey_known": {{ t.told_passkey_known | tojson }},
+  "editor_link_ask": {{ t.editor_link_ask | tojson }},
+  "snips_ask": {{ t.snips_ask | tojson }},
+  "search_save_ask": {{ t.search_save_ask | tojson }},
+  "reader_expand": {{ t.reader_expand | tojson }},
+  "reader_collapse": {{ t.reader_collapse | tojson }},
+  "bulk_selected": {{ t.bulk_selected | tojson }},
+  "dialog_ok": {{ t.dialog_ok | tojson }},
+  "dialog_delete": {{ t.dialog_delete | tojson }},
+  "files_chosen": {{ t.files_chosen | tojson }},
+  "outreach_gap": {{ t.outreach_gap | tojson }},
+  "mailing_untitled": {{ t.mailing_untitled | tojson }},
+  "mailing_block_dropped": {{ t.mailing_block_dropped | tojson }},
+  "team_push_assigned": {{ t.team_push_assigned | tojson }},
+  "team_push_mention": {{ t.team_push_mention | tojson }},
+  "team_push_comment": {{ t.team_push_comment | tojson }},
+  "no_subject": {{ t.no_subject | tojson }},
+  "team_replying_one": {{ t.team_replying_one | tojson }},
+  "team_replying_many": {{ t.team_replying_many | tojson }},
+  "pasted_image": {{ t.pasted_image | tojson }},
+  "files_forgotten": {{ t.files_forgotten | tojson }},
+  "files_send_anyway": {{ t.files_send_anyway | tojson }},
+  "when_hours": {{ t.when_hours | tojson }},
+  "when_minutes": {{ t.when_minutes | tojson }},
+  "when_prev": {{ t.when_prev | tojson }},
+  "when_next": {{ t.when_next | tojson }},
+  "toast_close": {{ t.toast_close | tojson }},
+  "toast_demo": {{ t.toast_demo | tojson }},
+  "undo_action": {{ t.undo_action | tojson }},
+  "net_failed": {{ t.net_failed | tojson }},
+  "swipe_archive": {{ t.bulk_archive | tojson }},
+  "swipe_trash": {{ t.bulk_trash | tojson }},
+  "swipe_read": {{ t.bulk_read | tojson }},
+  "swipe_unread": {{ t.bulk_unread | tojson }},
+  "swipe_flag": {{ t.bulk_flag | tojson }},
+  "swipe_unflag": {{ t.bulk_unflag | tojson }},
+  "swipe_snooze": {{ t.swipe_snooze | tojson }},
+  "drag_many": {{ t.drag_many | tojson }},
+  "assist_writing": {{ t.assist_writing | tojson }},
+  "assist_written": {{ t.assist_written | tojson }},
+  "assist_back": {{ t.assist_back | tojson }},
+  "assist_searching": {{ t.assist_searching | tojson }},
+  "assist_nothing": {{ t.assist_need_text | tojson }},
+  "talk_failed": {{ t.talk_failed | tojson }},
+  "reply": {{ t.reply | tojson }},
+  "reply_all": {{ t.reply_all | tojson }},
+  "forward": {{ t.forward | tojson }},
+  "snooze": {{ t.snooze | tojson }},
+  "label_put": {{ t.label_put | tojson }},
+  "move_to": {{ t.move_to | tojson }},
+  "mute": {{ t.mute | tojson }},
+  "bulk_spam": {{ t.bulk_spam | tojson }},
+  "bulk_inbox": {{ t.bulk_inbox | tojson }},
+  "ctx_from": {{ t.ctx_from | tojson }},
+  "ctx_tab": {{ t.ctx_tab | tojson }},
+  "search_recent": {{ t.search_recent | tojson }},
+  "search_ops": {{ t.search_ops | tojson }},
+  "sop_from": {{ t.sop_from | tojson }},
+  "sop_to": {{ t.sop_to | tojson }},
+  "sop_subject": {{ t.sop_subject | tojson }},
+  "sop_has": {{ t.sop_has | tojson }},
+  "sop_unread": {{ t.sop_unread | tojson }},
+  "sop_starred": {{ t.sop_starred | tojson }},
+  "sop_muted": {{ t.sop_muted | tojson }},
+  "sop_in": {{ t.sop_in | tojson }},
+  "sop_label": {{ t.sop_label | tojson }},
+  "sop_older": {{ t.sop_older | tojson }},
+  "sop_newer": {{ t.sop_newer | tojson }},
+  "sop_before": {{ t.sop_before | tojson }},
+  "sop_after": {{ t.sop_after | tojson }},
+  "sop_filename": {{ t.sop_filename | tojson }},
+  "sop_larger": {{ t.sop_larger | tojson }},
+  "place_inbox": {{ t.place_inbox | tojson }},
+  "place_sent": {{ t.place_sent | tojson }},
+  "place_archive": {{ t.place_archive | tojson }},
+  "place_trash": {{ t.place_trash | tojson }},
+  "place_junk": {{ t.place_junk | tojson }},
+  "place_anywhere": {{ t.place_anywhere | tojson }}
+}</script>
+</body>
+</html>

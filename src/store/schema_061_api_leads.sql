@@ -1,0 +1,13 @@
+-- Campaign prospects by website key, not only by file.
+--
+-- Prospects used to reach a campaign one way only: they were
+-- pasted by hand. But leads do not live in files: a person left a request on
+-- the website, a manager created a card in the CRM, and all of it reached the
+-- campaign once a week as an export, by which time it had gone cold.
+--
+-- A website key can now send prospects to campaigns, learn what became
+-- of them and report how it ended on its side ("deal closed,
+-- stop writing"). But it is a separate right, and old keys do not
+-- get it: a key sitting in a website's code for "order received" emails
+-- must not silently gain power over cold outreach.
+ALTER TABLE api_keys ADD COLUMN leads INTEGER NOT NULL DEFAULT 0;

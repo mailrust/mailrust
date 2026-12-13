@@ -1,0 +1,16 @@
+-- Branching sequences: an email goes not to everyone but to those it fits.
+--
+-- A sequence used to be straight: first email, reminder, another reminder,
+-- to everyone who did not reply. But someone who opened the email and stayed silent and
+-- someone who never even saw it are different people, and they should get different things:
+-- the first "what do you think?", the second the same with another subject.
+--
+-- A sequence email gets a condition for whom it goes to:
+--   ''            everyone who did not reply (as it always was);
+--   'opened'      those who opened earlier emails;
+--   'not_opened'  those who did not open;
+--   'clicked'     those who clicked a link;
+--   'not_clicked' those who did not click.
+-- Whoever the email does not fit skips it and moves to the next one. Two
+-- emails with the same delay and opposite conditions make a fork.
+ALTER TABLE campaign_steps ADD COLUMN send_if TEXT NOT NULL DEFAULT '';

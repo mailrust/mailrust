@@ -1,0 +1,449 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   The interface bricks.
+
+   No screen draws elements by hand: everything is assembled from here.
+   The rule is the same as in code: an element's description lives in one place,
+   otherwise in a month the buttons on different screens drift apart.
+
+   Text is not sewn in: a brick accepts an already translated string
+   or the `t` dictionary. There are no styles in the markup either, only classes; the colour
+   of a label and a mailbox comes as a tone number (`tone-3`), and only the styles
+   know the colour itself.
+
+   All bricks in all states are shown on the /styleguide page.
+   ═══════════════════════════════════════════════════════════════════ #}
+
+
+{# ── An icon from the sprite. Size and stroke are in the styles, colour comes from the text. #}
+{% macro icon(name, cls="") -%}
+<svg class="icon{% if cls %} {{ cls }}{% endif %}" viewBox="0 0 16 16" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+
+{# ── The logo. #}
+{% macro brand(word, href="") %}
+{% if href %}<a class="brand" href="{{ href }}">{% else %}<span class="brand">{% endif %}
+  {% include "brand_mark.html" %}
+  <span>{{ word }}</span>
+{% if href %}</a>{% else %}</span>{% endif %}
+{% endmacro %}
+
+
+{# ── An icon button: an icon, with the word as a tooltip and for screen readers.
+   A silent icon is a rebus, so the label is mandatory. #}
+{% macro icon_button(icon_name, label, value="", cls="", side="", type="submit", form="", formaction="", attrs="") %}
+<button class="btn btn--icon{% if cls %} {{ cls }}{% endif %}" type="{{ type }}"
+        {% if value %}name="action" value="{{ value }}"{% endif %}
+        {% if form %}form="{{ form }}"{% endif %}
+        {% if formaction %}formaction="{{ formaction }}"{% endif %}
+        data-tip="{{ label }}"{% if side %} data-tip-side="{{ side }}"{% endif %} aria-label="{{ label }}" {{ attrs | safe }}>
+  {{ icon(icon_name) }}
+</button>
+{% endmacro %}
+
+{% macro icon_link(href, icon_name, label, cls="", side="", attrs="") %}
+<a class="btn btn--icon{% if cls %} {{ cls }}{% endif %}" href="{{ href }}"
+   data-tip="{{ label }}"{% if side %} data-tip-side="{{ side }}"{% endif %} aria-label="{{ label }}" {{ attrs | safe }}>
+  {{ icon(icon_name) }}
+</a>
+{% endmacro %}
+
+
+{# ── A field with a label. #}
+{% macro field(label, name, value="", type="text", placeholder="", hint="", required=false,
+               narrow=false, autocomplete="off", autofocus=false, cls="", attrs="") %}
+<label class="field{% if narrow %} field--narrow{% endif %}">
+  <span class="field__label">{{ label }}</span>
+  <input class="input{% if cls %} {{ cls }}{% endif %}" type="{{ type }}" name="{{ name }}" value="{{ value }}"
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+         autocomplete="{{ autocomplete }}"
+         {% if type == "text" or type == "email" %}spellcheck="false"{% endif %}
+         {% if required %}required{% endif %}
+         {% if autofocus %}autofocus{% endif %} {{ attrs | safe }}>
+  {% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}
+</label>
+{% endmacro %}
+
+{% macro area(label, name, value="", rows=4, placeholder="", hint="", mono=false, attrs="") %}
+<label class="field">
+  {% if label %}<span class="field__label">{{ label }}</span>{% endif %}
+  <textarea class="input input--area{% if mono %} input--mono{% endif %}" name="{{ name }}" rows="{{ rows }}"
+            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {{ attrs | safe }}>{{ value }}</textarea>
+  {% if hint %}<span class="field__hint">{{ hint }}</span>{% endif %}
+</label>
+{% endmacro %}
+
+
+{# ── A choice from a list, instead of the native select.
+
+   The shell and the item are declared once; the wrappers below only iterate
+   over their data. The selected label is updated by the shared script, on any
+   page, not only in mail. #}
+{% macro pick_shell(label, quiet=false, side="") %}
+<details class="pick{% if quiet %} pick--quiet{% endif %}" data-pick>
+  <summary class="pick__value">
+    <span class="pick__label" data-pick-label>{{ label }}</span>
+    {{ icon("chevron-down") }}
+  </summary>
+  <div class="pop{% if side %} pop--{{ side }}{% endif %}" role="listbox">
+    {{ caller() }}
+  </div>
+</details>
+{% endmacro %}
+
+{% macro pick_option(name, value, label, checked=false, tone=0, note="", attrs="") %}
+<label class="pop__item{% if tone %} tone-{{ tone }}{% endif %}">
+  <input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %} {{ attrs | safe }}>
+  {% if tone %}<span class="dot" aria-hidden="true"></span>{% endif %}
+  <span data-pick-text>{{ label }}</span>
+  {% if note %}<span class="pop__note">{{ note }}</span>{% endif %}
+  {{ icon("check", "pop__tick") }}
+</label>
+{% endmacro %}
+
+{# A list of ready "value: label" pairs. #}
+{% macro pick(name, options, current, placeholder="", quiet=false, side="") %}
+{% set shown = namespace(label=placeholder) %}
+{% for option in options %}{% if option.value == current %}{% set shown.label = option.label %}{% endif %}{% endfor %}
+{% call pick_shell(shown.label, quiet, side) %}
+  {% for option in options %}
+  {{ pick_option(name, option.value, option.label, option.value == current, option.tone, option.note) }}
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{# ── A choice from a list that is remembered like a look setting: the value
+   goes into a cookie and onto the page root, like the `data-look` switches,
+   only with more options than fit in a row. #}
+{% macro pick_look(attr, options, current) %}
+<div data-look-pick="{{ attr }}">{{ pick(attr, options, current) }}</div>
+{% endmacro %}
+
+{# ── Date and time, with our own picker instead of the system one.
+
+   Every browser has its own system calendar window: rounded, with a blue
+   outline and in the system's language, not the mail's. Here it is the same `pick`, only with
+   the month and hours in the panel. The value travels in a hidden field in the old form
+   (`2026-10-08T15:00`): the server parses it without changes. The panel is drawn
+   by the shared script, by `data-when`.
+
+   `empty` is what is written while nothing is chosen; `done` is the label of the button
+   that closes the panel; `clear` is the "reset" label (empty means it cannot be
+   reset, the value is mandatory); `future` means past days cannot be chosen. #}
+{% macro when(label, name, value, empty, done, clear="", future=false, attrs="") %}
+<div class="field">
+  {% if label %}<span class="field__label">{{ label }}</span>{% endif %}
+  <details class="pick when" data-pick data-when{% if future %} data-when-future{% endif %}{% if not clear %} data-when-required{% endif %}>
+    <summary class="pick__value">
+      <span class="pick__label" data-when-label data-empty="{{ empty }}">{{ empty }}</span>
+      {{ icon("calendar") }}
+    </summary>
+    <div class="pop pop--pad when__pop">
+      <div class="when__head">
+        <button class="btn btn--icon btn--sm" type="button" data-when-step="-1">{{ icon("chevron-left") }}</button>
+        <span class="when__month" data-when-month></span>
+        <button class="btn btn--icon btn--sm" type="button" data-when-step="1">{{ icon("chevron-right") }}</button>
+      </div>
+      <div class="when__days" data-when-days></div>
+      <div class="when__foot">
+        <span class="when__time">
+          <input class="input when__num" type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-when-hour>
+          <span aria-hidden="true">:</span>
+          <input class="input when__num" type="text" inputmode="numeric" maxlength="2" autocomplete="off" data-when-minute>
+        </span>
+        {% if clear %}<button class="btn btn--sm" type="button" data-when-clear>{{ clear }}</button>{% endif %}
+        <button class="btn btn--sm btn--primary" type="button" data-when-done>{{ done }}</button>
+      </div>
+    </div>
+    <input type="hidden"{% if name %} name="{{ name }}"{% endif %} value="{{ value }}" data-when-value {{ attrs | safe }}>
+  </details>
+</div>
+{% endmacro %}
+
+{# Mailboxes. `any_label` puts "any" first; empty means the choice is mandatory. #}
+{% macro pick_box(name, accounts, current, any_label="") %}
+{% set shown = namespace(label=any_label) %}
+{% for account in accounts %}
+  {% if account.id == current or (not any_label and not current and loop.first) %}{% set shown.label = account.label %}{% endif %}
+{% endfor %}
+{% call pick_shell(shown.label) %}
+  {% if any_label %}{{ pick_option(name, "", any_label, not current) }}{% endif %}
+  {% for account in accounts %}
+  {{ pick_option(name, account.id, account.label,
+                 account.id == current or (not any_label and not current and loop.first), account.tone) }}
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{# Labels: each has its own tone, and it is visible when choosing. #}
+{% macro pick_label(name, labels, none_label, current=0) %}
+{% set shown = namespace(label=none_label) %}
+{% for label in labels %}{% if label.id == current %}{% set shown.label = label.name %}{% endif %}{% endfor %}
+{% call pick_shell(shown.label) %}
+  {{ pick_option(name, 0, none_label, not current) }}
+  {% for label in labels %}
+  {{ pick_option(name, label.id, label.name, label.id == current, label.tone) }}
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{# People, for granting access to a mailbox. #}
+{% macro pick_person(name, people) %}
+{% call pick_shell(people[0].login if people else "") %}
+  {% for person in people %}
+  {{ pick_option(name, person.id, person.login, loop.first) }}
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+{# From. A mailbox and its aliases go in one list: the person chooses
+   an address, not a server connection. The mailbox travels in a hidden field.
+   `alias` is the alias the email was started from: a draft
+   opens with the same address it was left with. #}
+{% macro pick_from(name, options, current, alias="") %}
+{% set shown = namespace(label="") %}
+{% for option in options %}{% if option.id == current and option.alias == alias %}{% set shown.label = option.email %}{% endif %}{% endfor %}
+<details class="pick pick--quiet" data-pick data-from>
+  <summary class="pick__value">
+    <span class="pick__label" data-pick-label>{{ shown.label }}</span>
+    {{ icon("chevron-down") }}
+  </summary>
+  <div class="pop" role="listbox">
+    {% for option in options %}
+    <label class="pop__item">
+      <input type="radio" name="from_pick" value="{{ option.id }}|{{ option.alias }}"
+             data-from-account="{{ option.id }}" data-from-alias="{{ option.alias }}"
+             data-from-signature="{{ option.signature }}"
+             {% if option.id == current and option.alias == alias %}checked{% endif %}>
+      <span data-pick-text>{{ option.email }}</span>
+      {% if option.alias %}<span class="pop__note">{{ option.label }}</span>{% endif %}
+      {{ icon("check", "pop__tick") }}
+    </label>
+    {% endfor %}
+  </div>
+  <input type="hidden" name="{{ name }}" value="{{ current }}" data-from-account-field>
+  <input type="hidden" name="from_alias" value="{{ alias }}" data-from-alias-field>
+</details>
+{% endmacro %}
+
+
+{# ── An action menu: a button and the panel under it. The content is items. #}
+{% macro menu(icon_name, tip, label="", cls="btn btn--icon", side="", tip_side="") %}
+<details class="menu" data-menu>
+  <summary class="{{ cls }}" data-tip="{{ tip }}"{% if tip_side %} data-tip-side="{{ tip_side }}"{% endif %} aria-label="{{ tip }}">
+    {% if icon_name %}{{ icon(icon_name) }}{% endif %}
+    {% if label %}<span>{{ label }}</span>{% endif %}
+  </summary>
+  <div class="pop{% if side %} pop--{{ side | replace(' ', ' pop--') }}{% endif %}">
+    {{ caller() }}
+  </div>
+</details>
+{% endmacro %}
+
+{# A menu item that sends an action together with a detail: the snooze
+   time, the label id, the folder. We name the form explicitly: such a menu exists both
+   above the list and above an open email, and the forms there are two different ones. #}
+{% macro menu_action(action, detail, label, form_id="bulk", tone=0, icon_name="") %}
+<button class="pop__item{% if tone %} tone-{{ tone }}{% endif %}" type="submit" form="{{ form_id }}"
+        name="action" value="{{ action }}" data-detail-value="{{ detail }}" data-detail-form="{{ form_id }}">
+  {% if tone %}<span class="dot" aria-hidden="true"></span>{% endif %}
+  {% if icon_name %}{{ icon(icon_name) }}{% endif %}
+  <span>{{ label }}</span>
+</button>
+{% endmacro %}
+
+{% macro menu_link(href, label, icon_name="", on=false, attrs="") %}
+<a class="pop__item{% if on %} is-on{% endif %}" href="{{ href }}" {{ attrs | safe }}>
+  {% if icon_name %}{{ icon(icon_name) }}{% endif %}
+  <span>{{ label }}</span>
+  {{ icon("check", "pop__tick") }}
+</a>
+{% endmacro %}
+
+
+{# ── A checkbox and a toggle. #}
+{% macro check(name, value, label, checked=false, form="") %}
+<label class="tick">
+  <input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if form %} form="{{ form }}"{% endif %}>
+  <span class="tick__box" aria-hidden="true"></span>
+  <span class="tick__label">{{ label }}</span>
+</label>
+{% endmacro %}
+
+{% macro switch(name, value, label, checked=false) %}
+<label class="switch">
+  <input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}>
+  <span class="switch__track" aria-hidden="true"></span>
+  <span>{{ label }}</span>
+</label>
+{% endmacro %}
+
+
+{# ── File choice: our own button instead of the native "Browse…". #}
+{% macro file_pick(name, label, accept="", multiple=false, required=false, icon_name="upload") %}
+<label class="filepick" data-file>
+  <input type="file" name="{{ name }}"{% if accept %} accept="{{ accept }}"{% endif %}{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}>
+  <span class="btn btn--outline">{{ icon(icon_name) }}<span>{{ label }}</span></span>
+  <span class="filepick__name" data-file-name></span>
+</label>
+{% endmacro %}
+
+
+{# ── A label, a badge, an avatar. #}
+{% macro chip(label) %}
+<span class="chip tone-{{ label.tone }}"><span class="dot" aria-hidden="true"></span><span>{{ label.name }}</span></span>
+{% endmacro %}
+
+{% macro badge(text, tone="") %}
+<span class="badge{% if tone %} badge--{{ tone }}{% endif %}">{{ text }}</span>
+{% endmacro %}
+
+{# The authentication check verdict. The value is parsed at indexing. #}
+{# Three outcomes, three tones: passed, failed, and everything else (not checked,
+   signed by a foreign domain, the server did not decide). Only failure is red:
+   an unsigned email is not a forgery, half the world writes that way. #}
+{% macro auth_badge(label, value, t) %}
+{% if value %}{{ badge(label ~ " · " ~ (t["auth_" ~ value] or value), "ok" if value == "pass" else ("bad" if value == "fail" else "")) }}{% endif %}
+{% endmacro %}
+
+{% macro avatar(initial, tone=0, src="", size="") %}
+<span class="avatar{% if size %} avatar--{{ size }}{% endif %}{% if tone %} tone-{{ tone }}{% endif %}" aria-hidden="true">
+  {% if src %}<img src="{{ src }}" alt="" loading="lazy" decoding="async">{% else %}{{ initial }}{% endif %}
+</span>
+{% endmacro %}
+
+
+{# ── A certificate fingerprint: four groups of eight pairs. It is compared
+      by eye character by character, so pairs are not broken by line wrapping. #}
+{% macro fingerprint(rows, label="") %}
+<code class="print mono"{% if label %} title="{{ label }}"{% endif %}>{% for row in rows %}<span>{{ row }}</span>{% endfor %}</code>
+{% endmacro %}
+
+{# ── A message in a bar and an empty space. #}
+{% macro notice(text, tone="", icon_name="") %}
+<p class="notice{% if tone %} notice--{{ tone }}{% endif %}" role="status">
+  {% if icon_name %}{{ icon(icon_name) }}{% endif %}
+  <span class="notice__text">{{ text }}</span>
+</p>
+{% endmacro %}
+
+{# ── A pop-up line: the result of an action.
+
+   The lines stand in the `.toasts` stack: there is one per page, declared in
+   the layout; a screen puts its lines into it with the `toasts` block. The screen corner
+   and the line style are chosen by the person (settings → interface).
+
+   The lifetime is `life` seconds: a strip along the bottom edge shrinks with it, and
+   a hovering cursor stops it. Zero means the line waits until it is
+   closed: that is how refusals stand, they cannot be missed with a blink.
+
+   `close` is the word for the cross: the brick does not see the dictionary. #}
+{% macro toast(text, close, icon_name="check", tone="", life=6) %}
+<div class="toast{% if tone %} toast--{{ tone }}{% endif %}" role="{% if tone == 'bad' %}alert{% else %}status{% endif %}" data-toast data-life="{{ life }}">
+  {{ icon(icon_name, "toast__icon") }}
+  <span class="toast__text">{{ text }}</span>
+  <button class="btn btn--icon btn--sm toast__close" type="button" data-toast-close aria-label="{{ close }}">{{ icon("close") }}</button>
+  <span class="toast__bar" aria-hidden="true"></span>
+</div>
+{% endmacro %}
+
+{# A line with an action: "undo". It is a form, and the button in it is real:
+   undo works without a script too. The form's hidden fields are the call's body.
+
+   `count` is how many emails or people the action touched; one is not
+   written: "Moved to trash" about one email is clear as it is.
+   `left` is the seconds until the irreversible (the email leaves): then a countdown
+   runs next to it, and it is also the line's lifetime.
+   `kind` is what the line is marked with for the script. #}
+{% macro toast_act(action, text, act, close, life=10, count=0, left=0, unit="", icon_name="check", kind="data-toast") %}
+<form class="toast" method="post" action="{{ action }}" role="status" {{ kind }} data-life="{{ left if left else life }}" data-live>
+  {{ caller() }}
+  {{ icon(icon_name, "toast__icon") }}
+  <span class="toast__text">{{ text }}{% if count > 1 %} <span class="toast__count">{{ count }}</span>{% endif %}{% if left %} <span class="toast__count"><span data-undo-left>{{ left }}</span> {{ unit }}</span>{% endif %}</span>
+  <button class="btn btn--sm btn--soft toast__act" type="submit">{{ icon("undo") }}<span>{{ act }}</span></button>
+  <button class="btn btn--icon btn--sm toast__close" type="button" data-toast-close aria-label="{{ close }}">{{ icon("close") }}</button>
+  <span class="toast__bar" aria-hidden="true"></span>
+</form>
+{% endmacro %}
+
+{% macro empty(title, hint="", icon_name="", inline=false) %}
+<div class="empty{% if inline %} empty--inline{% endif %}">
+  {% if icon_name %}{{ icon(icon_name) }}{% endif %}
+  <p class="empty__title">{{ title }}</p>
+  {% if hint %}<p class="empty__hint">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+
+{# ── A number with a label. Zero is written quietly. #}
+{# `k` is the place in a row of stages: it gives the stage its shade (see `flow`). #}
+{% macro stat(value, label, tone="", lead=false, k=0) %}
+<div class="stat{% if lead %} stat--lead{% endif %}{% if tone %} stat--{{ tone }}{% endif %}{% if k %} shade-{{ k }}{% endif %}{% if not value %} is-zero{% endif %}">
+  <span class="stat__value">{{ value }}</span>
+  <span class="stat__label">{{ label }}</span>
+</div>
+{% endmacro %}
+
+
+{# ── Stages as one bar and as numbers under it. `parts` is a list of
+   [count, label, tone]: tone "accent" for the stage that wins, "rest" for those
+   set aside. A stage with nobody on it has no segment, only its number. #}
+{# The bar is a drawing: its widths are data, and the page carries no inline
+   styles. One unit of width per person; the gaps are drawn by the edge of each
+   segment in the colour of the card, so they stay two pixels at any width. #}
+{% macro flow(parts, cls="", thin=false) %}
+{% set road = namespace(total=0, x=0) %}
+{% for n, label, tone in parts %}{% set road.total = road.total + n %}{% endfor %}
+<svg class="flow{% if thin %} flow--thin{% endif %}" viewBox="0 0 {{ road.total or 1 }} 1" preserveAspectRatio="none" aria-hidden="true">
+  {%- for n, label, tone in parts %}{% if n %}<rect class="flow__seg shade-{{ loop.index }}{% if tone %} flow__seg--{{ tone }}{% endif %}" x="{{ road.x }}" width="{{ n }}" height="1"/>{% set road.x = road.x + n %}{% endif %}{% endfor -%}
+</svg>
+<div class="funnel funnel--flow{% if cls %} {{ cls }}{% endif %}">
+  {% for n, label, tone in parts %}{{ stat(n, label, tone, false, loop.index) }}{% endfor %}
+</div>
+{% endmacro %}
+
+
+{# ── A share as its number over a hairline as long as the share. #}
+{% macro rate(p) %}
+<span class="rate">{{ p }}%<progress class="meter meter--line" value="{{ p if p < 100 else 100 }}" max="100" aria-hidden="true"></progress></span>
+{% endmacro %}
+
+
+{# ── One number with a quiet label, for a row of them beside a headline. #}
+{% macro kpi(value, label) %}
+<div class="kpi{% if not value %} is-zero{% endif %}"><span class="kpi__value">{{ value }}</span><span class="kpi__label">{{ label }}</span></div>
+{% endmacro %}
+
+
+{# ── The language switcher. As links: it works without a script, and the language
+   address can be sent to another person. #}
+{# `keep` is what else to keep in the address when switching language: "&token=…" on
+   first launch, otherwise the key would be lost together with the previous language. #}
+{% macro locale_switch(locales, current, keep="") %}
+<div class="seg" role="group">
+  {% for code, name in locales %}
+  <a class="seg__item{% if code == current %} is-on{% endif %}" href="?lang={{ code }}{{ keep }}" hreflang="{{ code }}">{{ name }}</a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+
+{# ── List pages. A lonely "1 of 1" says nothing, so we do not draw it. #}
+{% macro pager(page, pages, base, has_prev, has_next, t) %}
+{% if pages > 1 %}
+<nav class="pager" aria-label="{{ t.pager_label }}">
+  <span class="pager__where">{{ page }} / {{ pages }}</span>
+  {% if has_prev %}
+  {{ icon_link(base ~ "page=" ~ (page - 1), "chevron-left", t.pager_prev, "btn--sm", "right", 'rel="prev"') }}
+  {% else %}
+  <span class="btn btn--icon btn--sm is-off" aria-hidden="true">{{ icon("chevron-left") }}</span>
+  {% endif %}
+  {% if has_next %}
+  {{ icon_link(base ~ "page=" ~ (page + 1), "chevron-right", t.pager_next, "btn--sm", "right", 'rel="next"') }}
+  {% else %}
+  <span class="btn btn--icon btn--sm is-off" aria-hidden="true">{{ icon("chevron-right") }}</span>
+  {% endif %}
+</nav>
+{% endif %}
+{% endmacro %}

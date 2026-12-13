@@ -1,0 +1,72 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ Install: installation as scripts/install.sh does it ════════════
+   Everything on the page comes from the installer and `mailrust update`: path, flags,
+   what stays after removal. If the installer changes, this page changes too. #}
+{{ p.pagehead("in", "005", "Install", w.in_kicker, w.in_title, w.in_lead, w, cmd=w.install_cmd) }}
+
+<section class="frame section" aria-labelledby="ways-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("01", w.in_ways_kicker, w.in_ways_title, "ways") }}
+    <div class="grid grid--3">
+      {% for way in w.in_ways %}
+      <article class="cell">
+        <h3 class="cell__title">{{ way[0] }}</h3>
+        <p class="cell__text">{{ way[1] }}</p>
+        {{ p.command(way[2], w, true, way[3] == "prompt") }}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="does-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>{{ p.head("02", w.in_does_kicker, w.in_does_title, "does") }}</div>
+    <div class="facts">
+      {% for row in w.in_does %}<div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="opts-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>{{ p.head("03", w.in_opts_kicker, w.in_opts_title, "opts") }}</div>
+    <div class="facts facts--code">
+      {% for row in w.in_opts %}<div class="facts__row"><code class="facts__name">{{ row[0] }}</code><span class="facts__value">{{ row[1] }}</span></div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="update-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("04", w.in_update_kicker, w.in_update_title, "update") }}
+    <p class="lead">{{ w.in_update_lead }}</p>
+    <div class="pagehead__cmd">{{ p.command(w.in_update_cmd, w) }}</div>
+    <p class="note">{{ w.in_update_check }}</p>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="req-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    <p class="kicker" id="req-title"><span class="kicker__n">05</span><span>{{ w.in_req_kicker }}</span></p>
+    <div class="grid grid--4">
+      {% for req in w.in_req %}
+      <article class="cell cell--fact">
+        <h3 class="cell__title">{{ req[0] }}</h3>
+        <p class="cell__text">{{ req[1] }}</p>
+        {% if loop.last %}<p class="cell__soon"><span class="tag">{{ w.soon }}</span></p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}

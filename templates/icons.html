@@ -1,0 +1,106 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   Icons: one sprite per page, then only references to it.
+
+   Our own, not from a library: a borrowed set comes with its own stroke
+   width and rounding, and in a strict interface that shows at once.
+   Here every icon has a 16 box, butt caps and sharp joins, the same as the
+   interface borders. The stroke width is set by the styles, one for all.
+
+   Drawing a new one: stay on the half-pixel grid and within 2…14.
+   ═══════════════════════════════════════════════════════════════════ #}
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    {# ── Navigation ─────────────────────────────────────────────────── #}
+    <g id="i-sun"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4"/></g>
+    <g id="i-inbox"><path d="M2.5 9.5 4.5 3h7l2 6.5v3.5h-11zM2.5 9.5H6l1 1.5h2l1-1.5h3.5"/></g>
+    <g id="i-flag"><path d="M3.5 14V2.5H12l-2 3 2 3H3.5"/></g>
+    <g id="i-clock"><circle cx="8" cy="8" r="5.5"/><path d="M8 4.5V8l2.5 1.5"/></g>
+    <g id="i-hourglass"><path d="M4 2.5h8M4 13.5h8M4.75 2.5V5L8 8l3.25-3V2.5M4.75 13.5V11L8 8l3.25 3v2.5"/></g>
+    <g id="i-calendar"><path d="M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3"/></g>
+    <g id="i-file"><path d="M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12"/></g>
+    <g id="i-send"><path d="M14 2 2 7l4.5 2 2 4.5zM6.5 9 14 2"/></g>
+    <g id="i-outbox"><path d="M2.5 9.5V13h11V9.5M8 10V2.5M5 5.5l3-3 3 3"/></g>
+    <g id="i-archive"><path d="M2 3h12v3H2zM3 6v7h10V6M6.5 9h3"/></g>
+    <g id="i-spam"><path d="M5.5 2.5h5l3 3v5l-3 3h-5l-3-3v-5zM8 5v3.5M8 10.6v.4"/></g>
+    <g id="i-trash"><path d="M3 4.5h10M6 4.5v-2h4v2M4.5 4.5l.5 9h6l.5-9M6.75 7v4M9.25 7v4"/></g>
+    <g id="i-tag"><path d="M2.5 2.5H8l5.5 5.5L8 13.5 2.5 8zM5.4 5.4h.2"/></g>
+    <g id="i-folder"><path d="M2.5 4h4L8 5.5h5.5V13h-11z"/></g>
+    <g id="i-bookmark"><path d="M4.5 2.5h7v11L8 11l-3.5 2.5z"/></g>
+    <g id="i-mails"><path d="M2.5 5.5h8.5v7h-8.5zM2.5 5.5l4.25 3.5L11 5.5M5 3h8.5v7H13"/></g>
+    <g id="i-megaphone"><path d="M2.5 6.5v3h2l5 3V3.5l-5 3zM12 6.5a2.4 2.4 0 0 1 0 3M4.5 9.5V13h2V10.7"/></g>
+    <g id="i-settings"><path d="M2.5 5H5M8 5h5.5M2.5 11H8M11 11h2.5M5 3.5h3v3H5zM8 9.5h3v3H8z"/></g>
+    <g id="i-logout"><path d="M6.5 2.5h-4v11h4M10 5l3 3-3 3M13 8H6"/></g>
+    <g id="i-user"><circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c0-2.5 2-4 5-4s5 1.5 5 4"/></g>
+    <g id="i-users"><circle cx="6" cy="5.5" r="2.25"/><path d="M2 13.5c0-2.3 1.6-3.75 4-3.75s4 1.45 4 3.75M10.5 3.4a2.25 2.25 0 0 1 0 4.2M11.5 9.9c1.5.4 2.5 1.6 2.5 3.6"/></g>
+
+    {# ── Email actions ──────────────────────────────────────── #}
+    <g id="i-pen"><path d="M2.5 13.5V11l8-8L13 5.5l-8 8zM9 4.5 11.5 7"/></g>
+    <g id="i-reply"><path d="M6 4 2.5 7.5 6 11M2.5 7.5h7a4 4 0 0 1 4 4V13"/></g>
+    <g id="i-reply-all"><path d="M5.5 4 2 7.5 5.5 11M9 4 5.5 7.5 9 11M5.5 7.5h5a3.5 3.5 0 0 1 3.5 3.5V13"/></g>
+    <g id="i-forward"><path d="M10 4l3.5 3.5L10 11M13.5 7.5h-7a4 4 0 0 0-4 4V13"/></g>
+    <g id="i-mail"><path d="M2 3.5h12v9H2zM2 4l6 5 6-5"/></g>
+    <g id="i-mail-open"><path d="M2 6.5 8 2.5l6 4v7H2zM2 6.5l6 4 6-4"/></g>
+    <g id="i-mail-off"><path d="M2 3.5h12v9H2zM6 6.25l4 3.5M10 6.25l-4 3.5"/></g>
+    <g id="i-move"><path d="M2.5 4h4L8 5.5h5.5V13h-11zM5.5 9.25h5M8.75 7.5l1.75 1.75L8.75 11"/></g>
+    <g id="i-print"><path d="M4.5 6V2.5h7V6M4.5 11.5h-2V6h11v5.5h-2M4.5 9.5h7v4h-7z"/></g>
+    <g id="i-download"><path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 13.5h11"/></g>
+    <g id="i-upload"><path d="M8 10.5v-8M5 5.5l3-3 3 3M2.5 13.5h11"/></g>
+    <g id="i-expand"><path d="M9.5 2.5h4v4M13.5 2.5l-5 5M6.5 13.5h-4v-4M2.5 13.5l5-5"/></g>
+    <g id="i-collapse"><path d="M13.5 6.5h-4v-4M9.5 6.5l4-4M2.5 9.5h4v4M6.5 9.5l-4 4"/></g>
+    <g id="i-clip"><path d="M11 5.5 6 10.5a2 2 0 0 0 3 3l5-5a3.5 3.5 0 0 0-5-5L4 8.5"/></g>
+    <g id="i-spark"><path d="M8 2.5 9.5 6.5l4 1.5-4 1.5L8 13.5 6.5 9.5 2.5 8l4-1.5z"/></g>
+    <g id="i-undo"><path d="M5.5 3 2.5 6l3 3M2.5 6h7a3.75 3.75 0 0 1 0 7.5H6.5"/></g>
+    <g id="i-refresh"><path d="M13.5 8a5.5 5.5 0 1 1-1.8-4.1M13.5 2.5V6H10"/></g>
+    <g id="i-eye"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></g>
+    <g id="i-external"><path d="M6.5 3.5h-3v9h9v-3M9 2.5h4.5V7M13.5 2.5l-6 6"/></g>
+    <g id="i-copy"><path d="M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3"/></g>
+
+    {# ── Status marks ───────────────────────────────────────────── #}
+    <g id="i-lock"><path d="M3.5 7.5h9v6h-9zM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"/></g>
+    <g id="i-shield"><path d="M8 2 3 4v4c0 3 2.2 5 5 6 2.8-1 5-3 5-6V4zM5.75 8l1.6 1.6L10.25 6.4"/></g>
+    <g id="i-alert"><path d="M8 2.5 1.5 13.5h13zM8 6.5V10M8 11.8v.2"/></g>
+    <g id="i-info"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.5V11M8 5v.2"/></g>
+    <g id="i-bell"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.75 14h2.5"/></g>
+    <g id="i-bell-off"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.75 14h2.5M2.5 2.5l11 11"/></g>
+    <g id="i-smile"><circle cx="8" cy="8" r="5.5"/><path d="M5.5 9.5a2.9 2.9 0 0 0 5 0M6 6.4v.2M10 6.4v.2"/></g>
+    <g id="i-minimize"><path d="M3 12.5h10"/></g>
+    <g id="i-at"><circle cx="8" cy="8" r="2.5"/><path d="M10.5 5.5v3.25a1.5 1.5 0 0 0 3 0V8a5.5 5.5 0 1 0-2.2 4.4"/></g>
+    <g id="i-key"><circle cx="5.5" cy="10.5" r="3"/><path d="M7.6 8.4l5.9-5.9M11 5l2 2M9.5 6.5 11 8"/></g>
+    <g id="i-globe"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c2 2 2 9 0 11M8 2.5c-2 2-2 9 0 11"/></g>
+    <g id="i-database"><path d="M3 4c0-1 2.2-1.5 5-1.5s5 .5 5 1.5v8c0 1-2.2 1.5-5 1.5s-5-.5-5-1.5zM3 4c0 1 2.2 1.5 5 1.5s5-.5 5-1.5M3 8c0 1 2.2 1.5 5 1.5s5-.5 5-1.5"/></g>
+    <g id="i-contrast"><circle cx="8" cy="8" r="5.5"/><path class="icon__fill" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/></g>
+    <g id="i-funnel"><path d="M2.5 3.5h11L9 8.5V13l-2-1V8.5z"/></g>
+    <g id="i-chart"><path d="M2.5 13.5h11M4.5 13.5V8.5M8 13.5V3.5M11.5 13.5V6.5"/></g>
+    <g id="i-snippet"><path d="M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3"/></g>
+    <g id="i-image"><path d="M2.5 3h11v10h-11zM2.5 10.5 6 7l3 3 2-2 2.5 2.5"/><path class="icon__fill" d="M9.75 5.25h1.5v1.5h-1.5z"/></g>
+
+    {# ── Utility ─────────────────────────────────────────────────── #}
+    <g id="i-menu"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></g>
+    <g id="i-close"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></g>
+    <g id="i-check"><path d="M3 8.5 6.5 12 13 4.5"/></g>
+    <g id="i-check-all"><path d="M1.5 8.5 5 12l6.5-7.5M8 11l1 1 5.5-7.5"/></g>
+    <g id="i-plus"><path d="M8 3v10M3 8h10"/></g>
+    <g id="i-minus"><path d="M3 8h10"/></g>
+    <g id="i-more"><path class="icon__fill" d="M2.75 7.25h1.5v1.5h-1.5zM7.25 7.25h1.5v1.5h-1.5zM11.75 7.25h1.5v1.5h-1.5z"/></g>
+    <g id="i-search"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></g>
+    <g id="i-sliders"><path d="M2.5 5h11M2.5 11h11M6 3.2v3.6M10 9.2v3.6"/></g>
+    <g id="i-sort"><path d="M4.5 3v10M2 10.5 4.5 13 7 10.5M11.5 13V3M9 5.5 11.5 3 14 5.5"/></g>
+    <g id="i-chevron-down"><path d="M4 6.5l4 4 4-4"/></g>
+    <g id="i-chevron-up"><path d="M4 9.5l4-4 4 4"/></g>
+    <g id="i-chevron-right"><path d="M6.5 4l4 4-4 4"/></g>
+    <g id="i-chevron-left"><path d="M9.5 4l-4 4 4 4"/></g>
+    <g id="i-arrow-left"><path d="M13 8H3M7 4 3 8l4 4"/></g>
+    <g id="i-arrow-right"><path d="M3 8h10M9 4l4 4-4 4"/></g>
+    <g id="i-repeat"><path d="M3 7V5.5h9M10 3.5l2 2-2 2M13 9v1.5H4M6 12.5l-2-2 2-2"/></g>
+
+    {# ── Editor ──────────────────────────────────────────────────── #}
+    <g id="i-bold"><path d="M4.5 2.75h4a2.6 2.6 0 0 1 0 5.25h-4zM4.5 8h4.75a2.6 2.6 0 0 1 0 5.25H4.5z"/></g>
+    <g id="i-italic"><path d="M6.5 2.5h5M4.5 13.5h5M9.5 2.5l-3 11"/></g>
+    <g id="i-list"><path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><path class="icon__fill" d="M2.5 3.25H4v1.5H2.5zM2.5 7.25H4v1.5H2.5zM2.5 11.25H4v1.5H2.5z"/></g>
+    <g id="i-list-ol"><path d="M6.5 4h7M6.5 8h7M6.5 12h7M2.5 3h1v2.5M2.5 5.5h2M2.5 9h2v1.25h-2v1.25h2"/></g>
+    <g id="i-quote"><path d="M3 4.5h3.5V8c0 2-1 3-3 3.5M9.5 4.5H13V8c0 2-1 3-3 3.5"/></g>
+    <g id="i-link"><path d="M6.5 9.5l3-3M7 4.5 8.5 3a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5 7.5 13a2.8 2.8 0 0 1-4-4L5 7.5"/></g>
+    <g id="i-eraser"><path d="M2.5 13.5h11M6.2 11.5 3 8.3l5.8-5.8 4.7 4.7-4.3 4.3zM5.9 5.4l4.7 4.7"/></g>
+  </defs>
+</svg>

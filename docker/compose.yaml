@@ -1,0 +1,31 @@
+# mailrust with Docker Compose.
+#
+#   curl -fsSL https://mailrust.com/docker/compose.yaml -o compose.yaml
+#   docker compose up -d
+#   docker compose logs mailrust     # prints the first-run link
+#
+# Behind your web server (nginx, Caddy, a panel): proxy your domain to
+# 127.0.0.1:8420. For HTTPS by itself, see the comments below.
+# Docs: https://mailrust.com/docs/running/docker
+
+services:
+  mailrust:
+    build:
+      context: https://mailrust.com/docker/Dockerfile
+    image: mailrust:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8420:8420"
+      # HTTPS by itself: uncomment both lines and set MAILRUST_DOMAIN below.
+      # - "443:8443"
+      # - "80:8080"
+    environment:
+      # Your web server forwards from the Docker network: trust its headers.
+      MAILRUST_TRUSTED_PROXIES: private
+      # MAILRUST_DOMAIN: mail.example.com
+      # MAILRUST_ACME_EMAIL: you@example.com
+    volumes:
+      - mailrust-data:/data
+
+volumes:
+  mailrust-data:

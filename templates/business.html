@@ -1,0 +1,55 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   A Business section without a license.
+
+   Instead of the section screen: what it holds and how to turn it on. The administrator
+   gets a two-week trial (once), a key and prices; everyone else, whom to ask.
+   Mail is not touched: it works as it did. What exactly is paid:
+   `src/api/business.rs`.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ title }}</h1>
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body page__body--form">
+        <div class="empty" data-business="{{ area }}">
+          {{ ui.icon("lock") }}
+          <p class="empty__title">{{ heading }}</p>
+          <p class="empty__hint">{{ t.business_lead }}</p>
+          {% if ended %}<p class="empty__hint" data-business-ended>{{ ended }}</p>{% endif %}
+          {% if admin %}
+          <div class="form__foot">
+            {% if can_try %}
+            {# The trial key comes by email from mailrust.com; then it is pasted like any key. #}
+            <form class="row gap-2" method="post" action="/admin/license">
+              <input type="hidden" name="action" value="trial">
+              <input class="input" type="email" name="email" required autocomplete="email" placeholder="{{ t.license_trial_email }}" aria-label="{{ t.license_trial_email }}">
+              <button class="btn btn--primary" type="submit" data-business-try>{{ t.license_try }}</button>
+            </form>
+            {% endif %}
+            <a class="btn btn--outline" href="/admin#license" data-business-key>{{ ui.icon("key") }}<span>{{ t.business_key }}</span></a>
+            <a class="btn btn--soft" href="{{ pricing }}" target="_blank" rel="noopener">{{ ui.icon("external") }}<span>{{ t.license_prices }}</span></a>
+          </div>
+          {% else %}
+          <p class="empty__hint" data-business-ask>{{ t.business_ask }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}

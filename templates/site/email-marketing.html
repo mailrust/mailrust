@@ -1,0 +1,60 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ Email marketing: newsletters and sequences next to the mail ═══════════════════
+   Every line is in the product today. The comparison says only what was checked on
+   the other tools' own pages (12.12.2026); a tool we could not check is not in it. #}
+{{ p.pagehead("em", "003", "Email marketing", w.em_kicker, w.em_title, w.em_lead, w) }}
+
+<section class="frame section" aria-labelledby="starts-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("01", w.em_starts_kicker, w.em_starts_title, "starts") }}
+    <div class="grid grid--4">
+      {% for item in w.em_starts %}
+      <article class="cell cell--fact">
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[1] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="move-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>
+      {{ p.head("02", w.em_move_kicker, w.em_move_title, "move") }}
+      <p class="lead">{{ w.em_move_lead }}</p>
+    </div>
+    <div class="facts">
+      {% for item in w.em_move %}
+      <div class="facts__row"><span class="facts__name">{{ item[0] }}</span><span class="facts__value">{{ item[1] }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="compare-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("03", w.em_compare_kicker, w.em_compare_title, "compare") }}
+    <div class="compare" role="region" aria-labelledby="compare-title" tabindex="0">
+      <table>
+        <thead><tr><td></td>{% for name in w.em_compare_tools %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in w.em_compare %}
+          <tr><th scope="row">{{ row[0] }}</th>{% for cell in row[1] %}<td{% if loop.first %} class="compare__ours"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="compare__note">{{ w.em_compare_note }}</p>
+  </div>
+</section>
+
+{{ p.closing(w.em_cta_kicker, w.em_cta_title, w, lead=w.em_cta_lead) }}
+{% endblock %}

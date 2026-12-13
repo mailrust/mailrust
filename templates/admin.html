@@ -1,0 +1,436 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.admin_title }} — {{ t.app_name }}{% endblock %}
+
+{# A console section: title, explanation, content, as in settings. #}
+{% macro section(id, title, hint="") %}
+<section class="section" id="{{ id }}">
+  <header class="section__head">
+    <h2 class="section__title">{{ title }}</h2>
+    {% if hint %}<p class="section__hint">{{ hint }}</p>{% endif %}
+  </header>
+  <div class="section__body">
+    {{ caller() }}
+  </div>
+</section>
+{% endmacro %}
+
+
+{% block body %}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.admin_title }}</h1>
+      </div>
+    </header>
+
+    <div class="page page--split" data-spy>
+      <nav class="toc" aria-label="{{ t.admin_title }}">
+        <a class="toc__item" href="#overview">{{ t.admin_overview }}</a>
+        <a class="toc__item" href="#license">{{ t.license_title }}</a>
+        <a class="toc__item" href="#address">{{ t.admin_address }}</a>
+        <a class="toc__item" href="#boxes">{{ t.admin_boxes }}</a>
+        <a class="toc__item" href="#people">{{ t.people_title }}</a>
+        <a class="toc__item" href="#journal">{{ t.admin_journal }}</a>
+        <a class="toc__item" href="#agents">{{ t.agents_title }}</a>
+        <a class="toc__item" href="#sso">{{ t.sso_title }}</a>
+        <a class="toc__item" href="#files">{{ t.admin_files }}</a>
+        <a class="toc__item" href="#keep">{{ t.admin_keep }}</a>
+      </nav>
+
+      <div class="page__body page__body--form">
+        {# ══ Overview ══════════════════════════════════════════════════════
+           Whether everything works, at a glance: how many people and mailboxes, whether
+           the queue is stuck, whether sync broke. Numbers that stand for
+           trouble are called trouble; the rest are just numbers. #}
+        {% call section("overview", t.admin_overview, t.admin_overview_hint) %}
+          {# A new release: what changed, and the one command that installs it. A release
+             that fixes a security problem is told in red. #}
+          {% if overview.update %}
+          {% set up = overview.update %}
+          <div data-admin-update>
+            {{ ui.notice(t.update_ready | replace("{version}", up.version) | replace("{date}", up.date), "bad" if up.security else "warn", "download") }}
+            {% if up.changes %}
+            <div class="table table--facts">
+              {% for change in up.changes %}
+              <div class="table__row">
+                <span class="table__cell table__cell--main">{{ change.text }}</span>
+                <span class="table__cell nowrap">{{ ui.badge(t["update_kind_" ~ change.kind] or change.kind, "bad" if change.kind == "security" else ("ok" if change.kind == "fixed" else "")) }}</span>
+              </div>
+              {% endfor %}
+            </div>
+            {% endif %}
+            <p class="section__hint">{{ t.update_how }} <code class="mono">sudo mailrust update</code>{% if up.notes %} · <a class="link" href="{{ up.notes }}" target="_blank" rel="noopener">{{ t.update_all }}</a>{% endif %}</p>
+          </div>
+          {% endif %}
+          <div class="funnel funnel--plain" data-admin-numbers>
+            {{ ui.stat(overview.people_active, t.admin_stat_people) }}
+            {{ ui.stat(overview.boxes, t.admin_stat_boxes) }}
+            {{ ui.stat(overview.letters, t.admin_stat_letters) }}
+            {{ ui.stat(overview.waiting, t.admin_stat_waiting) }}
+          </div>
+
+          <div class="table table--facts" data-admin-facts>
+            {% if overview.failing %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_failing }}</span>
+              <span class="table__cell">{{ ui.badge(overview.failing, "bad") }}</span>
+            </div>
+            {% endif %}
+            {% if overview.stuck %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_stuck }}</span>
+              <span class="table__cell">{{ ui.badge(overview.stuck, "bad") }}</span>
+            </div>
+            {% endif %}
+            {% if overview.antivirus_down %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_av_down }}</span>
+              <span class="table__cell">{{ ui.badge(t.admin_av_down, "bad") }}</span>
+            </div>
+            {% endif %}
+            {% if overview.hooks %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_hooks }}</span>
+              <span class="table__cell">{{ ui.badge(overview.hooks, "warn") }}</span>
+            </div>
+            {% endif %}
+            {% if overview.no_totp %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_no_totp }}</span>
+              <span class="table__cell">{{ ui.badge(overview.no_totp, "warn") }}</span>
+            </div>
+            {% endif %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_mail }}</span>
+              <span class="table__cell table__cell--meta nowrap">{{ overview.mail_size }}</span>
+            </div>
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_base }}</span>
+              <span class="table__cell table__cell--meta nowrap">{{ overview.base_size }}</span>
+            </div>
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_version }}</span>
+              <span class="table__cell table__cell--meta mono nowrap">{{ overview.version }} · {{ t.admin_schema }} {{ overview.schema }}</span>
+            </div>
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.admin_fact_started }}</span>
+              <span class="table__cell table__cell--meta nowrap">{{ overview.started }}</span>
+            </div>
+          </div>
+        {% endcall %}
+
+        {# ══ License ═══════════════════════════════════════════════════
+           The installation's edition. Mail is always free; Business is opened by a
+           key (src/license.rs), and without a key there is a two-week trial, once.
+           The key arrives by email: line breaks in it do not matter. #}
+        {% call section("license", t.license_title, t.license_hint) %}
+          <div class="table table--facts" data-admin-license="{{ license.state }}">
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_edition }}</span>
+              <span class="table__cell">{{ ui.badge(license.edition, "ok" if license.state in ["active", "trial", "grace"] else "") }}</span>
+            </div>
+            {% if license.trial_until %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_trial_until }}</span>
+              <span class="table__cell table__cell--meta">{{ license.trial_until }}</span>
+            </div>
+            {% endif %}
+            {% if license.id %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_number }}</span>
+              <span class="table__cell table__cell--meta mono">{{ license.id }}</span>
+            </div>
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_to }}</span>
+              <span class="table__cell table__cell--meta">{{ license.to }}</span>
+            </div>
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_until }}</span>
+              <span class="table__cell table__cell--meta">{{ license.until }}</span>
+            </div>
+            {% endif %}
+            {% if license.boxes %}
+            <div class="table__row">
+              <span class="table__cell table__cell--main">{{ t.license_boxes }}</span>
+              <span class="table__cell table__cell--meta" data-admin-license-boxes>{{ license.boxes }}</span>
+            </div>
+            {% endif %}
+          </div>
+          {% if license.over %}{{ ui.notice(license.over, "warn", "alert") }}{% endif %}
+          {% if license.note %}{{ ui.notice(license.note, "warn" if license.state == "grace" else "", "alert") }}{% endif %}
+          <form class="form" method="post" action="/admin/license" data-admin-license-key>
+            <input type="hidden" name="action" value="set">
+            {{ ui.area(t.license_key, "key", "", 3, "mrl1.", t.license_key_hint, true, 'required spellcheck="false" autocomplete="off"') }}
+            <div class="form__foot">
+              <button class="btn btn--primary" type="submit">{{ ui.icon("key") }}<span>{{ t.license_install }}</span></button>
+              <a class="btn btn--soft" href="{{ license.pricing }}" target="_blank" rel="noopener">{{ ui.icon("external") }}<span>{{ t.license_prices }}</span></a>
+            </div>
+          </form>
+          {% if license.can_try %}
+          <form class="form" method="post" action="/admin/license" data-admin-license-trial>
+            <input type="hidden" name="action" value="trial">
+            {{ ui.field(t.license_trial_email, "email", "", "email", "you@company.com", "", true) }}
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit">{{ t.license_try }}</button>
+              <span class="field__hint">{{ t.license_try_hint }}</span>
+            </div>
+          </form>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Installation address ════════════════════════════════════════════
+           Links in emails lead to it: unsubscribe, counters, booking
+           pages; passkeys are tied to it. Set on the server
+           by a variable: here it is only shown. #}
+        {% call section("address", t.admin_address, t.admin_address_hint) %}
+          <form class="form" method="post" action="/admin/address" data-admin-address>
+            {% if address.from_env %}
+            {{ ui.field(t.admin_address, "url", address.url, "url", "", t.admin_address_env, true, false, "url", false, "", 'readonly') }}
+            {% else %}
+            {{ ui.field(t.admin_address, "url", address.url, "url", "https://mail.example.com", t.admin_address_warn, true, false, "url", false, "") }}
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit"
+                      data-confirm="{{ t.admin_address_confirm }}" data-confirm-yes="{{ t.access_save }}">{{ t.access_save }}</button>
+            </div>
+            {% endif %}
+          </form>
+        {% endcall %}
+
+        {# ══ Mailboxes ══════════════════════════════════════════════════════
+           All mailboxes of the installation, whoever they belong to: whose, how many people
+           have access, how much mail it holds and when it last synced. #}
+        {% call section("boxes", t.admin_boxes, t.admin_boxes_hint) %}
+          {% if boxes %}
+          <div class="table table--adminboxes table--stack">
+            {% for box in boxes %}
+            <div class="table__row" data-admin-box="{{ box.id }}">
+              <span class="table__cell table__cell--main truncate">{{ box.email }}</span>
+              <span class="table__cell table__cell--meta truncate">{{ box.owner }}{% if box.people > 1 %} · {{ t.admin_shared }} {{ box.people }}{% endif %}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap">{{ box.letters }} · {{ box.size }}</span>
+              <span class="table__cell table__cell--meta nowrap">
+                {% if box.off %}{{ ui.badge(t.admin_box_off) }}
+                {% elif box.error %}{{ ui.badge(t.admin_box_failing, "bad") }}
+                {% elif box.synced %}{{ box.synced }}
+                {% else %}{{ ui.badge(t.admin_box_never, "warn") }}{% endif %}
+              </span>
+              {% if box.error %}
+              <span class="table__cell table__cell--wide section__hint">{{ box.error }}</span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.admin_boxes_none, "", "", true) }}
+          {% endif %}
+        {% endcall %}
+
+        {# ══ People ═══════════════════════════════════════════════════════
+           Who can sign in, when they last did and whether sign-in is protected
+           by a second step. Adding, disabling and deleting are in settings. #}
+        {% call section("people", t.people_title, t.admin_people_hint) %}
+          <div class="table table--adminpeople table--stack">
+            {% for person in people %}
+            <div class="table__row{% if not person.active %} is-off{% endif %}" data-admin-person="{{ person.id }}">
+              <span class="table__cell table__cell--main truncate">{{ person.login }}</span>
+              <span class="table__cell cluster gap-1">
+                {% if person.admin %}{{ ui.badge(t.people_admin) }}{% endif %}
+                {% if not person.active %}{{ ui.badge(t.people_off, "warn") }}
+                {% elif person.totp %}{{ ui.badge(t.admin_totp_on, "ok") }}
+                {% else %}{{ ui.badge(t.admin_totp_off, "warn") }}{% endif %}
+              </span>
+              <span class="table__cell table__cell--meta nowrap">{% if person.last_login %}{{ t.admin_last_login }} {{ person.last_login }}{% else %}{{ t.admin_never_in }}{% endif %}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap wide-only">{{ t.admin_sessions }} {{ person.sessions }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          <div><a class="btn btn--outline btn--sm" href="/settings#people">{{ ui.icon("users") }}<span>{{ t.admin_people_manage }}</span></a></div>
+        {% endcall %}
+
+        {# ══ Log ═════════════════════════════════════════════════════
+           Who did what and when: sign-in, mailbox access, a key, erased
+           mail. Entries are never edited; old ones are erased by the term below. #}
+        {% call section("journal", t.admin_journal, t.admin_journal_hint) %}
+          {% if business %}
+          <form class="form" method="get" action="/admin#journal" data-admin-filter>
+            <div class="form__row">
+              <div class="field">
+                <span class="field__label">{{ t.admin_filter_who }}</span>
+                {{ ui.pick("who", journal.people, journal.who) }}
+              </div>
+              <div class="field">
+                <span class="field__label">{{ t.admin_filter_kind }}</span>
+                {{ ui.pick("kind", journal.groups, journal.kind) }}
+              </div>
+              {{ ui.field(t.admin_filter_word, "q", journal.q, "text", t.admin_filter_word_hint) }}
+              <button class="btn btn--outline" type="submit">{{ ui.icon("funnel") }}<span>{{ t.admin_filter_apply }}</span></button>
+            </div>
+          </form>
+
+          <div class="cluster gap-3">
+            <span class="section__hint" data-admin-total>{{ t.admin_journal_total }} {{ journal.total }}</span>
+            {% if journal.filtered %}<a class="btn btn--sm btn--outline" href="/admin#journal">{{ ui.icon("close") }}<span>{{ t.admin_filter_reset }}</span></a>{% endif %}
+            {% if journal.total %}<a class="btn btn--sm btn--outline" href="/admin/audit.csv?x=1{{ journal.tail }}" download>{{ ui.icon("download") }}<span>{{ t.admin_journal_export }}</span></a>{% endif %}
+          </div>
+
+          {% if journal.rows %}
+          <div class="table table--audit table--stack" data-admin-journal>
+            {% for row in journal.rows %}
+            <div class="table__row" data-audit="{{ row.action }}">
+              <span class="table__cell table__cell--meta nowrap" title="{{ row.when_full }}">{{ row.when }}</span>
+              <span class="table__cell table__cell--main truncate">{{ row.actor if row.actor else t.admin_nobody }}</span>
+              <span class="table__cell">{{ ui.badge(row.said, row.tone) }}</span>
+              <span class="table__cell table__cell--meta audit__what">{{ row.target }}{% if row.target and row.detail %} · {% endif %}{{ row.detail }}</span>
+              <span class="table__cell table__cell--meta mono nowrap wide-only">{{ row.ip }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% if journal.next %}
+          <div><a class="btn btn--outline btn--sm" href="/admin?before={{ journal.next }}{{ journal.tail }}#journal" data-admin-more>{{ ui.icon("chevron-down") }}<span>{{ t.admin_journal_more }}</span></a></div>
+          {% endif %}
+          {% else %}
+          {{ ui.empty(t.admin_journal_none, "", "", true) }}
+          {% endif %}
+          {% else %}
+          <div class="stack gap-3" data-admin-locked>
+            {{ ui.notice(t.license_section_locked, "", "lock") }}
+            <div><a class="btn btn--outline btn--sm" href="#license">{{ ui.icon("key") }}<span>{{ t.license_title }}</span></a></div>
+          </div>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Attachments ═══════════════════════════════════════════════════
+           What the client does with email files beyond the words "this is a program":
+           whether it sends them to the server's antivirus and whether it allows
+           downloading executables at all. By default, neither the one nor
+           the other: the antivirus must be installed first, and the ban decided. #}
+        {# ══ Single sign-on ════════════════════════════════════════════════
+           People sign in through the organisation's identity service. The setting
+           is saved only if the service at this address answered and
+           named itself by it: a typo must not leave people with a button
+           that leads nowhere. #}
+        {# ══ Agents ═════════════════════════════════════════════════════
+           AI programs connected over MCP. Whether to let them in at all and
+           whether they may send emails without a person's approval is decided
+           by the installation; who they are is shown here for all people. #}
+        {% call section("agents", t.agents_title, t.admin_agents_hint) %}
+          {% if business %}
+          <form class="form" method="post" action="/admin/agents" data-admin-agents>
+            <input type="hidden" name="action" value="policy">
+            {{ ui.check("on", "1", t.admin_agents_on, agents.on) }}
+            {{ ui.check("direct", "1", t.admin_agents_direct, agents.direct) }}
+            <span class="field__hint">{{ t.admin_agents_direct_hint }}</span>
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+          </form>
+          {% if agents.list %}
+          <div class="table table--stack" data-admin-agent-list>
+            {% for a in agents.list %}
+            <div class="table__row{% if not a.live %} is-off{% endif %}" data-admin-agent="{{ a.id }}">
+              <span class="table__cell table__cell--main truncate">{{ a.name }}</span>
+              <span class="table__cell table__cell--meta truncate">{{ a.owner }}</span>
+              <span class="table__cell table__cell--meta nowrap">{{ a.last if a.last else t.agents_never }}</span>
+              {% if a.live %}
+              <form class="table__cell table__cell--acts" method="post" action="/admin/agents"
+                    data-confirm="{{ t.agents_revoke_confirm }}" data-confirm-yes="{{ t.agents_revoke }}">
+                <input type="hidden" name="action" value="revoke">
+                <input type="hidden" name="id" value="{{ a.id }}">
+                {{ ui.icon_button("close", t.agents_revoke, "", "btn--sm btn--danger", "right") }}
+              </form>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.agents_none, "", "", true) }}
+          {% endif %}
+          {% else %}
+          <div class="stack gap-3" data-admin-locked>
+            {{ ui.notice(t.license_section_locked, "", "lock") }}
+            <div><a class="btn btn--outline btn--sm" href="#license">{{ ui.icon("key") }}<span>{{ t.license_title }}</span></a></div>
+          </div>
+          {% endif %}
+        {% endcall %}
+
+        {% call section("sso", t.sso_title, t.admin_sso_hint) %}
+          {% if business %}
+          <form class="form" method="post" action="/admin/sso" data-admin-sso>
+            {{ ui.field(t.admin_sso_issuer, "issuer", sso.issuer, "url", "https://id.example.com/realms/main", t.admin_sso_issuer_hint, true, false, "off") }}
+            <div class="form__row">
+              {{ ui.field(t.oauth_client_id, "client_id", sso.client_id, "text", "", "", true, false, "off") }}
+              {{ ui.field(t.oauth_client_secret, "client_secret", "", "password", (t.oauth_secret_kept if sso.ready else ""), t.oauth_secret_hint, not sso.ready, false, "new-password") }}
+            </div>
+            {{ ui.field(t.admin_sso_label, "label", sso.label, "text", "Google", t.admin_sso_label_hint, false, false, "off") }}
+            {{ ui.field(t.admin_sso_domains, "domains", sso.domains, "text", "corp.example, fornax.org", t.admin_sso_domains_hint, false, false, "off") }}
+            {{ ui.switch("join", "1", t.admin_sso_join, sso.join) }}
+            <p class="card__hint">{{ t.admin_sso_join_hint }}</p>
+            <p class="card__hint">{{ t.admin_sso_redirect }} <code class="mono" data-admin-sso-redirect>{{ sso.redirect }}</code></p>
+            <p class="card__hint" data-admin-sso-state="{{ 'on' if sso.ready else 'off' }}">
+              {% if sso.ready %}{{ ui.badge(t.oauth_ready, "ok") }} {{ t.admin_sso_linked }} {{ sso.linked }}
+              {% else %}{{ t.admin_sso_off }}{% endif %}
+            </p>
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              {% if sso.ready %}
+              <button class="btn btn--danger" type="submit" name="action" value="drop" formnovalidate
+                      data-confirm="{{ t.admin_sso_drop_confirm }}" data-confirm-yes="{{ t.admin_sso_drop }}">{{ t.admin_sso_drop }}</button>
+              {% endif %}
+            </div>
+          </form>
+          {% else %}
+          <div class="stack gap-3" data-admin-locked>
+            {{ ui.notice(t.license_section_locked, "", "lock") }}
+            <div><a class="btn btn--outline btn--sm" href="#license">{{ ui.icon("key") }}<span>{{ t.license_title }}</span></a></div>
+          </div>
+          {% endif %}
+        {% endcall %}
+
+        {% call section("files", t.admin_files, t.admin_files_hint) %}
+          <form class="form" method="post" action="/admin/files" data-admin-files>
+            {{ ui.field(t.admin_av_address, "clamd", files.clamd, "text", "/var/run/clamav/clamd.ctl", t.admin_av_address_hint, false, false, "off") }}
+            <p class="card__hint" data-admin-av="{{ files.state }}">
+              {% if files.state == "up" %}{{ ui.badge(t.admin_av_up, "ok") }} <span class="mono">{{ files.version }}</span>
+              {% elif files.state == "down" %}{{ ui.badge(t.admin_av_down, "bad") }} {{ t.admin_av_down_hint }}
+              {% else %}{{ t.admin_av_off }}{% endif %}
+            </p>
+            {{ ui.switch("block", "1", t.admin_files_block, files.block) }}
+            <p class="card__hint">{{ t.admin_files_block_hint }}</p>
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+            </div>
+          </form>
+        {% endcall %}
+
+        {# ══ Retention ═══════════════════════════════════════════════════
+           What the client erases by itself. By default only the log after a year:
+           it never touches mail without being asked. The bin and spam term counts
+           from the day the email got there. #}
+        {% call section("keep", t.admin_keep, t.admin_keep_hint) %}
+          <form class="form" method="post" action="/admin/keep" data-admin-keep>
+            <div class="form__row">
+              {{ ui.field(t.admin_keep_trash, "trash", keep.trash, "number", "", t.admin_keep_zero, false, true, "off", false, "", 'min="0" max="3650"') }}
+              {{ ui.field(t.admin_keep_junk, "junk", keep.junk, "number", "", t.admin_keep_zero, false, true, "off", false, "", 'min="0" max="3650"') }}
+              {{ ui.field(t.admin_keep_audit, "audit", keep.audit, "number", "", t.admin_keep_zero, false, true, "off", false, "", 'min="0" max="3650"') }}
+            </div>
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit"
+                      data-confirm="{{ t.admin_keep_confirm }}" data-confirm-yes="{{ t.access_save }}">{{ t.access_save }}</button>
+            </div>
+          </form>
+        {% endcall %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {# The save outcome as a dictionary key: the screen does not repeat foreign words from the URL. #}
+  {% if saved and t[saved] %}{{ ui.toast(t[saved], t.toast_close) }}{% endif %}
+  {% if failed and t[failed] %}{{ ui.toast(t[failed], t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

@@ -1,0 +1,279 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}Bricks — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   The showcase: all interface bricks in all states.
+
+   A new screen is assembled from what is shown here. If what is needed is missing,
+   first ask yourself whether it goes by another name; a new style
+   is written last, and appears on this page right away.
+   ═══════════════════════════════════════════════════════════════════ #}
+<main class="guide">
+  <header class="guide__head">
+    {{ ui.brand(t.app_name, "/mail") }}
+    <h1 class="guide__title">Bricks</h1>
+    <p class="muted">4px step · right angle · monochrome and lime · no text weaker than Lc 60</p>
+  </header>
+
+  <section class="guide__part">
+    <h2 class="caps">Surfaces and lines</h2>
+    <div class="guide__swatches">
+      {% for name in ["bg-rail", "bg-page", "bg-raised", "bg-sunken", "bg-control", "bg-hover", "bg-active", "bg-picked", "line", "line-strong"] %}
+      <div class="guide__swatch"><span class="guide__chip guide__chip--{{ name }}"></span><span class="mono">{{ name }}</span></div>
+      {% endfor %}
+    </div>
+
+    <h2 class="caps">Inks, accent, meanings</h2>
+    <div class="guide__swatches">
+      {% for name in ["ink", "ink-2", "ink-muted", "ink-faint", "accent", "accent-line", "danger", "warn", "ok"] %}
+      <div class="guide__swatch"><span class="guide__chip guide__chip--{{ name }}"></span><span class="mono">{{ name }}</span></div>
+      {% endfor %}
+    </div>
+
+    <h2 class="caps">Mailbox and label tones</h2>
+    <div class="cluster gap-4">
+      {% for n in range(1, 9) %}
+      <span class="cluster gap-2 tone-{{ n }}">{{ ui.avatar("A", n) }}<span class="dot"></span><span class="mono">tone-{{ n }}</span></span>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Type sizes</h2>
+    <div class="stack gap-2">
+      <p class="guide__t guide__t--3xl">40 · The main number of the day 128</p>
+      <p class="guide__t guide__t--2xl">28 · A tile number 1,284</p>
+      <p class="guide__t guide__t--xl">22 · The subject of an open email</p>
+      <p class="guide__t guide__t--lg">18 · A screen and section heading</p>
+      <p class="guide__t guide__t--md">15 · Email text: a batch of 14 cars arrived from the port.</p>
+      <p class="guide__t guide__t--base">14 · Interface: buttons, fields, list rows</p>
+      <p class="guide__t guide__t--sm">13 · The background: previews, the panel, hints</p>
+      <p class="guide__t guide__t--xs">12 · Time, a counter, a badge</p>
+      <p class="caps">11 · A caps label</p>
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Icons</h2>
+    <div class="guide__icons">
+      {% for name in ["sun","inbox","flag","clock","hourglass","calendar","file","send","outbox","archive","spam","trash","tag","folder","bookmark","megaphone","settings","logout","user","users",
+                      "pen","reply","reply-all","forward","mail","mail-open","mail-off","move","print","download","upload","expand","collapse","clip","undo","refresh","eye","external","copy",
+                      "lock","shield","alert","info","bell","key","globe","database","contrast","funnel","snippet","image",
+                      "menu","close","check","plus","minus","more","search","sliders","sort","chevron-down","chevron-up","chevron-right","chevron-left","arrow-left","arrow-right","repeat",
+                      "bold","italic","list","list-ol","quote","link","eraser"] %}
+      <span class="guide__icon">{{ ui.icon(name, "icon--lg") }}{{ ui.icon(name) }}<span class="mono">{{ name }}</span></span>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Button: tone × size</h2>
+    {% for size, cls in [("regular", ""), ("sm", " btn--sm"), ("lg", " btn--lg")] %}
+    <div class="cluster gap-3">
+      <button class="btn btn--primary{{ cls }}" type="button">Send</button>
+      <button class="btn btn--outline{{ cls }}" type="button">Save</button>
+      <button class="btn btn--soft{{ cls }}" type="button">{{ ui.icon("pen") }}<span>Compose</span><kbd class="kbd">C</kbd></button>
+      <button class="btn{{ cls }}" type="button">{{ ui.icon("archive") }}<span>Archive</span></button>
+      <button class="btn btn--danger{{ cls }}" type="button">{{ ui.icon("trash") }}<span>Delete</span></button>
+      <button class="btn btn--icon{{ cls }}" type="button" data-tip="Snooze" aria-label="Snooze">{{ ui.icon("clock") }}</button>
+      <button class="btn btn--icon btn--outline{{ cls }}" type="button" aria-label="More">{{ ui.icon("more") }}</button>
+      <button class="btn is-on{{ cls }}" type="button">Pressed</button>
+      <button class="btn btn--outline{{ cls }}" type="button" disabled>Disabled</button>
+      <span class="mono muted">{{ size }}</span>
+    </div>
+    {% endfor %}
+    <p><a class="link" href="#">A link in text</a>: underlined with a line, in ink.</p>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Fields</h2>
+    <form class="form">
+      <div class="form__row">
+        {{ ui.field("Address", "g1", "", "email", "jane@example.com") }}
+        {{ ui.field("Password", "g2", "secret", "password") }}
+        {{ ui.field("Port", "g3", "993", "text", "", "", false, true) }}
+      </div>
+      <div class="form__row">
+        <div class="field">
+          <span class="field__label">Mailbox</span>
+          {{ ui.pick("g4", [{"value": "a", "label": "jane@example.com"}, {"value": "b", "label": "info@example.org", "note": "alias"}, {"value": "c", "label": "hello@example.net"}], "a") }}
+        </div>
+        {{ ui.when("When", "g5", "2026-10-08T15:00", t.when_pick, t.when_done, t.when_clear) }}
+        {{ ui.field("Number", "g6", "20", "number", "", "", false, true) }}
+      </div>
+      {{ ui.area("Signature", "g7", "Jane Doe\nExample Co · example.com", 3, "", "Added to the end of emails from this mailbox") }}
+      <div class="cluster gap-6">
+        {{ ui.check("g8", "1", "Read", true) }}
+        {{ ui.check("g9", "1", "Flagged") }}
+        {{ ui.switch("g10", "1", "Auto-reply on", true) }}
+        {{ ui.switch("g11", "1", "Warm-up") }}
+      </div>
+      <div class="cluster gap-6">
+        <div class="seg">
+          <button class="seg__item" type="button">System</button>
+          <button class="seg__item is-on" type="button">Dark</button>
+          <button class="seg__item" type="button">Light</button>
+        </div>
+        {{ ui.file_pick("g12", "Choose a file") }}
+        <input class="input input--code" type="text" value="428913" aria-label="Code">
+      </div>
+      <div class="form__foot">
+        <button class="btn btn--primary" type="button">Connect</button>
+        <button class="btn btn--outline" type="button">Cancel</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Chips, badges, counters</h2>
+    <div class="cluster gap-3">
+      {{ ui.chip({"name": "Invoices", "tone": 2}) }}
+      {{ ui.chip({"name": "Contracts", "tone": 5}) }}
+      {{ ui.chip({"name": "A very long label name that does not fit", "tone": 7}) }}
+      {{ ui.badge("admin") }}
+      {{ ui.badge("SPF pass", "ok") }}
+      {{ ui.badge("DKIM fail", "bad") }}
+      {{ ui.badge("DMARC p=none", "warn") }}
+      <span class="count">9</span>
+      <span class="count count--unread">21</span>
+      <kbd class="kbd">C</kbd><kbd class="kbd">/</kbd><kbd class="kbd">Esc</kbd>
+      {{ ui.avatar("O", 1, "", "sm") }}{{ ui.avatar("M", 4) }}{{ ui.avatar("T", 6, "", "lg") }}
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Messages</h2>
+    <div class="stack gap-2">
+      {{ ui.notice("External images hidden: 4", "", "image") }}
+      {{ ui.notice("Mailbox connected · 5 folders", "ok", "check") }}
+      {{ ui.notice("The return address does not match the sender", "warn", "alert") }}
+      {{ ui.notice("The server did not accept the email: 550 mailbox unavailable", "bad", "alert") }}
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Menus and choices (open)</h2>
+    <div class="guide__open cluster gap-8">
+      <details class="menu" open>
+        <summary class="btn btn--outline">{{ ui.icon("clock") }}<span>Snooze</span></summary>
+        <div class="pop">
+          <button class="pop__item" type="button"><span>In three hours</span><span class="pop__note">07:40</span></button>
+          <button class="pop__item" type="button"><span>This evening</span><span class="pop__note">19:00</span></button>
+          <button class="pop__item" type="button"><span>Tomorrow morning</span><span class="pop__note">Thu, 09:00</span></button>
+          <div class="pop__sep"></div>
+          <button class="pop__item is-on" type="button">{{ ui.icon("tag") }}<span>Selected</span>{{ ui.icon("check", "pop__tick") }}</button>
+          <button class="pop__item tone-3" type="button"><span class="dot"></span><span>Label: Invoices</span></button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Table</h2>
+    <div class="table guide__table">
+      <div class="table__row table__row--head">
+        <span class="caps">Device</span><span class="caps">Address</span><span class="caps">Seen</span><span></span>
+      </div>
+      <div class="table__row">
+        <span class="table__cell table__cell--main">Chrome · macOS {{ ui.badge("this session", "ok") }}</span>
+        <span class="table__cell table__cell--meta mono">211.36.142.9</span>
+        <span class="table__cell table__cell--meta">Oct 7, 04:12</span>
+        <span class="table__cell table__cell--acts"><button class="btn btn--sm" type="button">End</button></span>
+      </div>
+      <div class="table__row">
+        <span class="table__cell table__cell--main">Safari · iPhone</span>
+        <span class="table__cell table__cell--meta mono">211.36.142.9</span>
+        <span class="table__cell table__cell--meta">Oct 6, 22:40</span>
+        <span class="table__cell table__cell--acts"><button class="btn btn--sm" type="button">End</button></span>
+      </div>
+      <div class="table__row is-off">
+        <span class="table__cell table__cell--main">Firefox · Windows</span>
+        <span class="table__cell table__cell--meta mono">95.165.10.4</span>
+        <span class="table__cell table__cell--meta">Sep 12, 10:02</span>
+        <span class="table__cell table__cell--acts"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Card and numbers</h2>
+    <div class="guide__cards">
+      <section class="card">
+        <header class="card__head"><h3 class="card__title">Awaiting reply</h3><a class="card__more" href="#">All mail</a></header>
+        {{ ui.stat(7, "emails without a reply", "", true) }}
+      </section>
+      <section class="card">
+        <header class="card__head"><h3 class="card__title">Arrived today</h3></header>
+        {{ ui.stat(34, "emails") }}
+        <p class="card__hint">12 of them unread</p>
+      </section>
+      <section class="card">
+        <header class="card__head"><h3 class="card__title">Replied</h3></header>
+        <div class="cluster gap-8">
+          {{ ui.stat(3, "replied", "accent") }}
+          {{ ui.stat(0, "missed") }}
+        </div>
+        <progress class="meter" value="42" max="100"></progress>
+      </section>
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Disclosure, tabs, pages, empty space</h2>
+    <details class="fold" open>
+      <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>Signature</span>{{ ui.badge("on", "ok") }}</summary>
+      <div class="fold__body"><p class="muted">The content of an open section.</p></div>
+    </details>
+    <details class="fold">
+      <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>Auto-reply</span></summary>
+      <div class="fold__body"></div>
+    </details>
+    <div class="split">
+      <nav class="tabs">
+        <a class="tab is-on" href="#">All</a>
+        <a class="tab" href="#">Unread <span class="count">21</span></a>
+        <a class="tab" href="#">With files</a>
+      </nav>
+      {{ ui.pager(2, 5, "#", true, true, t) }}
+    </div>
+    {{ ui.empty("Nothing here yet", "Emails will appear as soon as they arrive. Or start searching: search covers all mailboxes at once.", "inbox") }}
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Dialog</h2>
+    <div class="cluster gap-3">
+      <form data-confirm="Delete the label Invoices? The emails will stay where they are." data-confirm-yes="{{ t.dialog_delete }}">
+        <button class="btn btn--outline" type="submit">Ask for confirmation</button>
+      </form>
+      <button class="btn btn--outline" type="button" data-guide-prompt>Ask for a line</button>
+    </div>
+  </section>
+
+  <section class="guide__part">
+    <h2 class="caps">Pop-up lines</h2>
+    {# The same bricks that go into the stack at the screen edge; here they stand
+       in place and do not count down. A live line, in the chosen corner and
+       in the chosen style, is shown by the button. #}
+    <div class="guide__toasts">
+      {% call ui.toast_act("/styleguide", "Moved to archive", "Undo", "Close", 10, 12, 0, "", "check", "data-toast data-guide-still") %}{% endcall %}
+      {% call ui.toast_act("/styleguide", "Sending the email", "Undo", "Close", 10, 0, 8, "s", "send", "data-undo-send data-guide-still") %}{% endcall %}
+      {{ ui.toast("Contact saved", "Close") }}
+      {{ ui.toast("The server did not accept the email: 550 mailbox unavailable", "Close", "alert", "bad", 0) }}
+    </div>
+    <div class="cluster gap-3">
+      <button class="btn btn--outline" type="button" data-guide-toast>Show a line</button>
+      <div class="spot" role="group" aria-label="Place on screen">
+        <button class="spot__cell spot__cell--top-left" type="button" aria-label="Top left"></button>
+        <button class="spot__cell spot__cell--top" type="button" aria-label="Top center"></button>
+        <button class="spot__cell spot__cell--top-right" type="button" aria-label="Top right"></button>
+        <button class="spot__cell spot__cell--bottom-left" type="button" aria-label="Bottom left"></button>
+        <button class="spot__cell spot__cell--bottom" type="button" aria-label="Bottom center"></button>
+        <button class="spot__cell spot__cell--bottom-right is-on" type="button" aria-label="Bottom right"></button>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

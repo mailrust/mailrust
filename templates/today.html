@@ -1,0 +1,235 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.today_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   The Today screen.
+
+   It answers not "what came in" but "what should I do": what
+   waits for a reply, where to go, what will come back, where people are silent in reply to your
+   email. The list shows a stream; here the stream is already sorted into tasks.
+
+   Blocks fit here: each holds one thought and one number. The email
+   list will not have them: it has a hundred rows, and a frame around each would eat
+   a third of the screen.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.today_title }}</h1>
+        <span class="topbar__meta">{{ today_date }}</span>
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body board">
+        {# ── The numbers of the day. One of them is the day's work: who waits
+           for a reply. The other three are context and stand quietly beside it. ── #}
+        <section class="card board__full" data-today-numbers>
+          <div class="headline">
+            <div>
+              <span class="headline__value">{{ needs_reply_total }}</span>
+              <span class="headline__label">{{ t.today_reply_unit }}</span>
+            </div>
+            <div class="kpis">
+              {{ ui.kpi(today_total, (t.today_arrived ~ " · " ~ ((t.today_of_them ~ " " ~ today_unread ~ " " ~ t.today_unread) if today_unread else t.today_all_read)) | lower) }}
+              {{ ui.kpi(waiting_total, t.today_waiting_unit) }}
+              {{ ui.kpi(snoozed_total, t.today_back_unit) }}
+            </div>
+          </div>
+        </section>
+
+        {# ── Needs a reply. The main block: the day starts with it. ── #}
+        <section class="card board__wide">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.today_reply }}</h2>
+            <span class="cluster gap-3">
+              {# The same question to the assistant: it reads the emails themselves and
+                 names what each one expects and by when. The list
+                 below goes by traits: from a person and unanswered. #}
+              {% if assist_on %}
+              <button class="btn btn--sm btn--outline" type="button" data-assist-today
+                      data-busy="{{ t.assist_today_busy }}">{{ ui.icon("spark") }}<span>{{ t.assist_today_go }}</span></button>
+              {% endif %}
+              <a class="card__more" href="/mail">{{ t.today_all }}</a>
+            </span>
+          </header>
+          {% if assist_on %}
+          <section class="brief todo" hidden data-todo>
+            <header class="brief__head">
+              {{ ui.icon("spark", "icon--sm") }}<span class="caps">{{ t.assist_today }}</span>
+              <span class="letter__bar-tail">
+                <button class="btn btn--icon btn--sm" type="button" data-assist-today="again" data-tip="{{ t.assist_today_again }}"
+                        data-tip-side="left" aria-label="{{ t.assist_today_again }}" data-busy="{{ t.assist_today_busy }}">{{ ui.icon("refresh") }}</button>
+                <button class="btn btn--icon btn--sm" type="button" data-todo-close aria-label="{{ t.toast_close }}">{{ ui.icon("close") }}</button>
+              </span>
+            </header>
+            <p class="brief__text" data-todo-text></p>
+            <ul class="todo__list" data-todo-list></ul>
+          </section>
+          {% endif %}
+          {% if needs_reply %}
+          <div class="table board__mail">
+            {% for item in needs_reply %}
+            <a class="table__row board__row{% if item.unread %} is-unread{% endif %}" href="/mail?id={{ item.id }}">
+              <span class="table__cell table__cell--main">{{ item.sender }}</span>
+              <span class="table__cell">{{ item.subject }}</span>
+              <span class="table__cell table__cell--meta table__cell--num">{{ item.when }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.today_reply_none, "", "", true) }}
+          {% endif %}
+        </section>
+
+        {# ── Events ── #}
+        <section class="card board__side">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.today_meetings }}</h2>
+            <a class="card__more" href="/calendar">{{ t.cal_title }}</a>
+          </header>
+          {% if meetings %}
+          <div class="table board__pairs">
+            {% for m in meetings %}
+            <a class="table__row board__row{% if m.today %} is-unread{% endif %}" href="/mail?id={{ m.id }}">
+              <span class="table__cell table__cell--main">{{ m.subject }}</span>
+              <span class="table__cell table__cell--meta table__cell--num">{{ m.when }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.today_meetings_none, "", "", true) }}
+          {% endif %}
+        </section>
+
+        {# ── The week's flow. The only thing that looks back: without
+               yesterday, today's hundred emails mean nothing.
+               Bars as a drawing, not a style: height here is data. ── #}
+        <section class="card board__wide">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.today_week }}</h2>
+            <span class="cluster gap-4 card__more">
+              <span class="cluster gap-2"><span class="dot dot--off"></span>{{ t.today_came }}</span>
+              <span class="cluster gap-2"><span class="dot chart__key"></span>{{ t.today_unread }}</span>
+            </span>
+          </header>
+          <svg class="chart" viewBox="0 0 700 100" preserveAspectRatio="none" role="img" aria-label="{{ t.today_week }}">
+            {% for bar in bars %}
+            <rect class="chart__bar{% if bar.today %} chart__bar--today{% endif %}"
+                  x="{{ loop.index0 * 100 + 22 }}" y="{{ 100 - bar.height }}" width="56" height="{{ bar.height }}"/>
+            {% if bar.unread %}
+            <rect class="chart__bar chart__bar--unread"
+                  x="{{ loop.index0 * 100 + 22 }}" y="{{ 100 - bar.unread_height }}" width="56" height="{{ bar.unread_height }}"/>
+            {% endif %}
+            {% endfor %}
+          </svg>
+          <ol class="chart__axis">
+            {% for bar in bars %}
+            <li class="chart__tick{% if bar.today %} is-today{% endif %}">
+              <span class="chart__count">{{ bar.count }}</span>
+              <span>{{ bar.label }}</span>
+            </li>
+            {% endfor %}
+          </ol>
+        </section>
+
+        {# ── Silent in reply ── #}
+        <section class="card board__side">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.today_waiting }}</h2>
+            <a class="card__more" href="/mail?folder=waiting">{{ t.folder_waiting }}</a>
+          </header>
+          {% if waiting %}
+          <div class="table board__pairs">
+            {% for w in waiting %}
+            <a class="table__row board__row" href="{{ w.href }}">
+              <span class="table__cell table__cell--main">{{ w.subject }}</span>
+              {# Only those waiting a week or longer are marked as a warning:
+                 colouring every row means saying
+                 nothing. #}
+              <span class="table__cell table__cell--meta table__cell--num{% if w.days >= 7 %} board__late{% endif %}">{{ w.days_line }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.today_waiting_none, "", "", true) }}
+          {% endif %}
+        </section>
+
+        {# ── Coming back from snoozed ── #}
+        {% if snoozed %}
+        <section class="card board__wide">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.today_back }}</h2>
+            <a class="card__more" href="/mail?folder=snoozed">{{ t.folder_snoozed }}</a>
+          </header>
+          <div class="table board__mail">
+            {% for s in snoozed %}
+            <a class="table__row board__row" href="/mail?id={{ s.id }}">
+              <span class="table__cell table__cell--main">{{ s.sender }}</span>
+              <span class="table__cell">{{ s.subject }}</span>
+              <span class="table__cell table__cell--meta table__cell--num">{{ s.when }}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+
+        {# ── Tasks: what was promised, the burning ones on top. Next to
+               snoozed, and without them across the whole block. ── #}
+        {% if tasks %}
+        <section class="card {{ 'board__side' if snoozed else 'board__wide' }}" data-today-tasks>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.tasks_title }}</h2>
+            <a class="card__more" href="/tasks">{{ t.tasks_all }} · {{ tasks_total }}</a>
+          </header>
+          <div class="table board__pairs">
+            {% for task in tasks %}
+            <a class="table__row board__row" href="/tasks?open={{ task.id }}">
+              <span class="table__cell table__cell--main">{{ task.title }}</span>
+              <span class="table__cell table__cell--meta table__cell--num{% if task.late %} board__late{% endif %}">{{ task.due }}</span>
+            </a>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+
+        {# ── Mailboxes. Not "all is well" but what needs
+               attention: a silent mailbox looks like "there is simply no mail". ── #}
+        <section class="card board__full">
+          <header class="card__head">
+            <h2 class="card__title">{{ t.section_accounts }}</h2>
+            <a class="card__more" href="/settings#mailboxes">{{ t.settings }}</a>
+          </header>
+          {% if boxes %}
+          <div class="table board__boxes">
+            {% for box in boxes %}
+            <a class="table__row board__row tone-{{ box.tone }}" href="/mail?box_id={{ box.id }}">
+              <span class="table__cell table__cell--main cluster gap-2"><span class="dot" aria-hidden="true"></span><span class="truncate">{{ box.label }}</span></span>
+              <span class="table__cell table__cell--meta">{% if box.label != box.email %}{{ box.email }}{% endif %}</span>
+              <span class="table__cell table__cell--num">{% if box.unread %}<span class="count count--unread">{{ box.unread }}</span>{% endif %}</span>
+              {% if box.error %}
+              <span class="table__cell board__bad" title="{{ box.error }}">{{ ui.icon("alert", "icon--sm") }} {{ box.error }}</span>
+              {% else %}
+              <span class="table__cell table__cell--meta table__cell--num">{{ t.status_synced }} {{ box.synced }}</span>
+              {% endif %}
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.settings_empty, t.settings_empty_hint, "", true) }}
+          {% endif %}
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}

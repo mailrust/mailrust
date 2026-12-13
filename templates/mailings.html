@@ -1,0 +1,413 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.mailing_title }} — {{ t.app_name }}{% endblock %}
+
+{# A subscriber's state as a badge. Red only for trouble: a bounce and a complaint. #}
+{% macro state(status, t) %}
+{{ ui.badge(t["mailing_state_" ~ status] or status, "ok" if status == "active" else ("warn" if status == "pending" else ("bad" if status in ["bounced", "complained"] else ""))) }}
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Newsletters.
+
+   Outreach writes to those who did not ask; a newsletter to those who subscribed.
+   The list screen answers in order: how many readers, what has already
+   gone to them, who they are, and how new ones get in.
+
+   An issue email is edited on its own screen (`issue.html`): it needs
+   the full width.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.mailing_title }}</h1>
+      </div>
+
+      <div class="topbar__tools">
+        {% if lists | length > 1 %}
+        {% call ui.menu("mails", t.mailing_switch, list.name if list else t.mailing_switch, "btn btn--outline", "right", "right") %}
+          {% for l in lists %}
+          <a class="pop__item{% if l.current %} is-on{% endif %}" href="/mailings?list={{ l.id }}" data-list-link="{{ l.id }}">
+            <span class="truncate">{{ l.name }}</span>
+            {{ ui.icon("check", "pop__tick") }}
+          </a>
+          {% endfor %}
+        {% endcall %}
+        {% endif %}
+
+        {% call ui.menu("plus", t.mailing_new_list, t.mailing_new_list, "btn btn--outline", "right pad", "right") %}
+          <form class="form meetform" method="post" action="/mailings/list">
+            <input type="hidden" name="action" value="create">
+            {{ ui.field(t.mailing_list_name, "name", "", "text", t.mailing_list_name_hint, "", true, false, "off", true) }}
+            {% if accounts %}
+            <div class="field">
+              <span class="field__label">{{ t.mailing_box }}</span>
+              {{ ui.pick_box("account_id", accounts, 0) }}
+            </div>
+            {% endif %}
+            <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.mailing_create }}</button></div>
+          </form>
+        {% endcall %}
+      </div>
+    </header>
+
+    <div class="page">
+      <div class="page__body">
+        {% if not list %}
+        {{ ui.empty(t.mailing_none, t.mailing_none_hint, "mails") }}
+        {% else %}
+
+        {# ── List ───────────────────────────────────────────────── #}
+        <section class="card" data-mailing-list="{{ list.id }}">
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">
+              <span class="truncate">{{ list.name }}</span>
+              {% if not list.open %}{{ ui.badge(t.mailing_closed) }}{% endif %}
+            </h2>
+            <div class="cluster gap-2">
+              <form method="post" action="/mailings/issue">
+                <input type="hidden" name="action" value="create">
+                <input type="hidden" name="list_id" value="{{ list.id }}">
+                <button class="btn btn--sm btn--primary" type="submit">{{ ui.icon("pen") }}<span>{{ t.mailing_new_issue }}</span></button>
+              </form>
+              <form method="post" action="/mailings/list"
+                    data-confirm="{{ t.mailing_list_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="delete">
+                <input type="hidden" name="id" value="{{ list.id }}">
+                {{ ui.icon_button("trash", t.mailing_list_delete, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+          </header>
+
+          {# An issue will not go without a mailbox: this must be seen before the numbers. #}
+          {% if list.no_box %}{{ ui.notice(t.mailing_no_box, "bad", "alert") }}{% endif %}
+
+          {# The list is judged by one number: who will get the next issue. #}
+          <div class="headline" data-list-headline>
+            <div>
+              <span class="headline__value">{{ stats.active }}</span>
+              <span class="headline__label">{{ t.mailing_headline }}</span>
+            </div>
+            <div class="kpis">
+              {{ ui.kpi(("+" if stats.joined else "") ~ stats.joined, t.mailing_kpi_joined) }}
+              {{ ui.kpi(stats.left, t.mailing_kpi_left) }}
+              {{ ui.kpi(stats.pending, t.mailing_stat_pending) }}
+            </div>
+          </div>
+
+          {# Thirty days as a line, today as the lime point at its end. #}
+          {% if stats.growth %}
+          <figure class="growth" data-growth>
+            <svg class="growth__plot" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">
+              <path class="growth__area" d="{{ stats.growth.area }}"/>
+              <path class="growth__line" d="{{ stats.growth.line }}"/>
+              {# Today: a path of no length with a square end is a square of fixed
+                 size, however the drawing is stretched. #}
+              <path class="growth__now growth__now--rim" d="M{{ stats.growth.x }},{{ stats.growth.y }} h0"/>
+              <path class="growth__now" d="M{{ stats.growth.x }},{{ stats.growth.y }} h0"/>
+            </svg>
+            <figcaption class="growth__axis"><span>{{ t.mailing_growth_from }}</span><span>{{ t.mailing_growth_now }}</span></figcaption>
+          </figure>
+          {% endif %}
+
+          {# What the list is made of: those it reaches, those still to confirm,
+             and those it lost, hatched. #}
+          {{ ui.flow([[stats.active, t.mailing_stat_active, "ink"], [stats.pending, t.mailing_stat_pending, ""], [stats.unsubscribed, t.mailing_stat_unsubscribed, "rest"], [stats.bounced, t.mailing_stat_bounced, "rest"], [stats.complained, t.mailing_stat_complained, "rest"]], "", true) }}
+        </section>
+
+        {# ── Issues ──────────────────────────────────────────────── #}
+        <section class="card" id="issues" data-issues>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.mailing_issues }}</h2>
+            <span class="card__more">{{ issues | length }}</span>
+          </header>
+
+          {% if issues %}
+          <div class="table table--issues">
+            <div class="table__row table__row--head">
+              <span class="caps">{{ t.mailing_col_subject }}</span>
+              <span class="caps">{{ t.mailing_col_state }}</span>
+              <span class="caps issues__num">{{ t.mailing_col_sent }}</span>
+              <span class="caps issues__num">{{ t.mailing_col_opened }}</span>
+              <span class="caps issues__num">{{ t.mailing_col_clicked }}</span>
+              <span class="caps issues__num">{{ t.mailing_col_when }}</span>
+            </div>
+            {% for i in issues %}
+            <a class="table__row issues__row" href="/mailings/issue?id={{ i.id }}" data-issue="{{ i.id }}">
+              <span class="table__cell table__cell--main">{{ i.subject if i.subject else t.mailing_untitled }}</span>
+              <span class="table__cell">{{ ui.badge(t["mailing_issue_" ~ i.status] or i.status, "bad" if i.halted else ("live" if i.status == "sending" else "ok" if i.status == "sent" else ("warn" if i.status in ["scheduled", "paused"] else ""))) }}</span>
+              <span class="table__cell table__cell--num">{% if i.counted %}{{ i.sent }}{% if i.status in ["sending", "paused"] %} / {{ i.total }}{% endif %}{% endif %}</span>
+              <span class="table__cell table__cell--num">{% if i.counted %}{{ ui.rate(i.open_rate) }}{% endif %}</span>
+              <span class="table__cell table__cell--num">{% if i.counted %}{{ ui.rate(i.click_rate) }}{% endif %}</span>
+              <span class="table__cell table__cell--meta table__cell--num">{{ i.when }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.mailing_no_issues, t.mailing_no_issues_hint, "", true) }}
+          {% endif %}
+        </section>
+
+        {# ── Email series ────────────────────────────────────────────
+           What a new subscriber gets by themselves: "thanks for joining"
+           at once, a useful email a day later, an offer a week later.
+           The same emails as issues, only they go to everyone on their own schedule. #}
+        <section class="card" id="series" data-series>
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">
+              <span>{{ t.mailing_series }}</span>
+              {{ ui.badge(t.mailing_series_on if series.on else t.mailing_series_off, "live" if series.on else "") }}
+            </h2>
+            <div class="cluster gap-2">
+              <form method="post" action="/mailings/list">
+                <input type="hidden" name="id" value="{{ list.id }}">
+                <button class="btn btn--sm {{ 'btn--outline' if series.on else 'btn--primary' }}" type="submit"
+                        name="action" value="{{ 'series_off' if series.on else 'series_on' }}">
+                  {{ t.mailing_series_turn_off if series.on else t.mailing_series_turn_on }}
+                </button>
+              </form>
+            </div>
+          </header>
+          <p class="card__hint">{{ t.mailing_series_hint }}</p>
+          {% if series.halted %}{{ ui.notice(series.halted, "warn", "alert") }}{% endif %}
+
+          {% if series.steps %}
+          <div class="table table--series">
+            {% for s in series.steps %}
+            <a class="table__row issues__row" href="/mailings/issue?id={{ s.id }}" data-step="{{ s.step }}">
+              <span class="table__cell"><span class="sequence__no">{{ s.step }}</span></span>
+              <span class="table__cell table__cell--main">{{ s.subject if s.subject else t.mailing_untitled }}</span>
+              <span class="table__cell table__cell--meta">{{ s.when }}</span>
+              <span class="table__cell table__cell--num">
+                {% if not s.ready %}{{ ui.badge(t.mailing_series_unready, "warn") }}
+                {% elif s.sent %}{{ t.mailing_stat_sent }} {{ s.sent }} · {{ t.mailing_open_rate }} {{ s.open_rate }}%{% endif %}
+              </span>
+            </a>
+            {% endfor %}
+          </div>
+          <p class="card__hint">
+            <span class="nowrap">{{ t.mailing_series_going }} {{ series.going }}</span> ·
+            <span class="nowrap">{{ t.mailing_series_finished }} {{ series.finished }}</span>
+          </p>
+          {% else %}
+          {{ ui.empty(t.mailing_series_none, "", "", true) }}
+          {% endif %}
+
+          <form method="post" action="/mailings/issue">
+            <input type="hidden" name="list_id" value="{{ list.id }}">
+            <button class="btn btn--sm btn--outline" type="submit" name="action" value="step">{{ ui.icon("plus") }}<span>{{ t.mailing_series_add }}</span></button>
+          </form>
+        </section>
+
+        {# ── Subscribers ───────────────────────────────────────────── #}
+        <section class="card" id="subscribers" data-subscribers>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.mailing_subscribers }}</h2>
+            <span class="card__more">{{ stats.total }}</span>
+          </header>
+
+          {% if stats.total %}
+          <div class="leadbar">
+            <nav class="seg" aria-label="{{ t.outreach_filter }}">
+              <a class="seg__item{% if not show %} is-on{% endif %}" href="{{ show_urls.all }}#subscribers">{{ t.outreach_show_all }}</a>
+              <a class="seg__item{% if show == 'active' %} is-on{% endif %}" href="{{ show_urls.active }}#subscribers">{{ t.mailing_stat_active }}</a>
+              <a class="seg__item{% if show == 'pending' %} is-on{% endif %}" href="{{ show_urls.pending }}#subscribers">{{ t.mailing_stat_pending }}{% if stats.pending %} <span class="count">{{ stats.pending }}</span>{% endif %}</a>
+              <a class="seg__item{% if show == 'gone' %} is-on{% endif %}" href="{{ show_urls.gone }}#subscribers">{{ t.mailing_show_gone }}{% if stats.gone %} <span class="count">{{ stats.gone }}</span>{% endif %}</a>
+            </nav>
+            <form class="leadbar__find" method="get" action="/mailings" role="search">
+              <input type="hidden" name="list" value="{{ list.id }}">
+              {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+              {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+              <input class="input" type="search" name="q" value="{{ search }}" placeholder="{{ t.outreach_find }}"
+                     aria-label="{{ t.outreach_find }}" autocomplete="off" spellcheck="false">
+            </form>
+          </div>
+          {% endif %}
+
+          {# List labels as a one-click filter. #}
+          {% if tags %}
+          <div class="tagbar" aria-label="{{ t.mailing_tags }}">
+            {% for g in tags %}
+            <a class="chip chip--pick{% if g.on %} is-on{% endif %}" href="{{ g.url }}#subscribers" data-tag="{{ g.name }}">
+              <span>#{{ g.name }}</span><span class="count">{{ g.count }}</span>
+            </a>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if subscribers %}
+          <div class="leads">
+            <div class="lead lead--subscriber lead--head">
+              <span></span>
+              <span class="caps">{{ t.outreach_col_email }}</span>
+              <span class="caps">{{ t.outreach_person }}</span>
+              <span class="caps">{{ t.mailing_col_state }}</span>
+              <span class="caps">{{ t.mailing_col_since }}</span>
+            </div>
+            {% for s in subscribers %}
+            <details class="fold leads__item" data-subscriber="{{ s.id }}">
+              <summary class="fold__head lead lead--subscriber{% if s.status in ['unsubscribed', 'bounced', 'complained'] %} lead--lost{% endif %}">
+                {{ ui.icon("chevron-right") }}
+                <span class="lead__site truncate">{{ s.email }}</span>
+                <span class="truncate">{{ s.name }}{% if s.tags %} <span class="muted">{% for g in s.tags %}#{{ g }} {% endfor %}</span>{% endif %}</span>
+                <span class="lead__state">{{ state(s.status, t) }}</span>
+                <span class="truncate muted">{{ s.left if s.left else s.when }}</span>
+              </summary>
+              <div class="fold__body stack gap-4">
+                <p class="card__hint lead__said">
+                  <span>{{ t["mailing_source_" ~ s.source] or s.source }} · {{ s.when }}</span>
+                  {% if s.seen %}<span>{{ t.mailing_seen }} {{ s.seen }}</span>{% endif %}
+                  {% if s.left %}<span>{{ t.mailing_left_at }} {{ s.left }}</span>{% endif %}
+                </p>
+
+                <form class="form form--wide" method="post" action="/mailings/subscriber">
+                  <input type="hidden" name="action" value="edit">
+                  <input type="hidden" name="list_id" value="{{ list.id }}">
+                  <input type="hidden" name="id" value="{{ s.id }}">
+                  <div class="form__row">
+                    {{ ui.field(t.outreach_person, "name", s.name) }}
+                    {{ ui.field(t.mailing_tags, "tags", s.tags_text, "text", t.mailing_tags_sample) }}
+                  </div>
+                  {{ ui.area(t.outreach_fields, "fields", s.fields, 2, t.outreach_fields_sample, t.mailing_fields_hint) }}
+                  <div class="form__foot"><button class="btn btn--outline btn--sm" type="submit">{{ t.access_save }}</button></div>
+                </form>
+
+                <form class="cluster gap-2 lead__acts" method="post" action="/mailings/subscriber">
+                  <input type="hidden" name="list_id" value="{{ list.id }}">
+                  <input type="hidden" name="id" value="{{ s.id }}">
+                  {% if s.can_resend %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="action" value="resend">{{ t.mailing_resend }}</button>
+                  {% endif %}
+                  {% if s.status in ["active", "pending"] %}
+                  <button class="btn btn--sm btn--outline" type="submit" name="action" value="retire"
+                          data-confirm="{{ t.mailing_retire_confirm }}" data-confirm-yes="{{ t.mailing_retire }}">{{ t.mailing_retire }}</button>
+                  {% endif %}
+                  <button class="btn btn--sm btn--danger" type="submit" name="action" value="delete"
+                          data-confirm="{{ t.mailing_subscriber_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">{{ t.dialog_delete }}</button>
+                </form>
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+          {{ ui.pager(page, pages, pager_base, has_prev, has_next, t) }}
+          {% elif stats.total %}
+          {{ ui.empty(t.outreach_nobody, "", "", true) }}
+          {% endif %}
+
+          <details class="fold"{% if not stats.total %} open{% endif %}>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.mailing_import }}</span></summary>
+            <form class="fold__body form" method="post" action="/mailings/subscriber" data-leads>
+              <input type="hidden" name="action" value="import">
+              <input type="hidden" name="list_id" value="{{ list.id }}">
+              {{ ui.area("", "list", "", 5, t.mailing_import_sample, t.mailing_import_hint, true, 'aria-label="' ~ t.mailing_import ~ '" data-leads-list') }}
+              {{ ui.field(t.mailing_import_tags, "tags", "", "text", t.mailing_tags_sample, t.mailing_import_tags_hint) }}
+              {# The series only at the owner's word: old acquaintances do not need
+                 a "welcome". #}
+              {% if series.on and series.steps %}{{ ui.check("series", "1", t.mailing_import_series) }}{% endif %}
+              <div class="form__foot form__foot--split">
+                <label class="filepick" data-file data-leads-file>
+                  <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain">
+                  <span class="btn btn--outline">{{ ui.icon("upload") }}<span>{{ t.outreach_import_file }}</span></span>
+                  <span class="filepick__name" data-file-name></span>
+                </label>
+                <button class="btn btn--primary" type="submit">{{ t.mailing_import }}</button>
+              </div>
+            </form>
+          </details>
+          {% if stats.total %}
+          <p class="card__hint"><a class="link" href="/mailings/subscribers.csv?list={{ list.id }}" download>{{ t.mailing_export }}</a></p>
+          {% endif %}
+        </section>
+
+        {# ── Subscribe form ───────────────────────────────────────── #}
+        <section class="card" id="form" data-join>
+          <header class="card__head">
+            <h2 class="card__title cluster gap-2">
+              <span>{{ t.mailing_form }}</span>
+              {{ ui.badge(t.mailing_form_open if list.open else t.mailing_closed, "ok" if list.open else "") }}
+            </h2>
+          </header>
+          <p class="card__hint">{{ t.mailing_form_hint }}</p>
+
+          <div class="copyline">
+            <a class="link mono truncate" href="{{ list.form_url }}" target="_blank" rel="noopener noreferrer" data-copy-source>{{ list.form_url }}</a>
+            <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+          </div>
+
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.mailing_embed }}</span></summary>
+            <div class="fold__body stack gap-3">
+              <p class="card__hint">{{ t.mailing_embed_hint }}</p>
+              <pre class="codeblock" data-copy-source>{{ list.embed }}</pre>
+              <div class="cluster gap-2">
+                <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        {# ── List settings ─────────────────────────────────────── #}
+        <section class="card" id="settings">
+          <header class="card__head"><h2 class="card__title">{{ t.mailing_settings }}</h2></header>
+
+          <form class="form form--wide" method="post" action="/mailings/list">
+            <input type="hidden" name="action" value="save">
+            <input type="hidden" name="id" value="{{ list.id }}">
+
+            <div class="form__row">
+              {{ ui.field(t.mailing_list_name, "name", list.name, "text", "", "", true) }}
+              <div class="field">
+                <span class="field__label">{{ t.mailing_box }}</span>
+                {{ ui.pick_box("account_id", accounts, list.account_id, "" if list.account_id and not list.no_box else t.mailing_box_none) }}
+              </div>
+            </div>
+            <div class="form__row">
+              {{ ui.field(t.mailing_from_name, "from_name", list.from_name, "text", "", t.mailing_from_name_hint) }}
+              {{ ui.field(t.mailing_reply_to, "reply_to", list.reply_to, "text", "", t.mailing_reply_to_hint) }}
+            </div>
+
+            {{ ui.area(t.mailing_footer, "footer", list.footer, 3, t.mailing_footer_sample, t.mailing_footer_hint) }}
+
+            <div class="form__row">
+              <div class="field">
+                <span class="field__label">{{ t.mailing_lang }}</span>
+                {{ ui.pick("lang", langs, list.lang) }}
+                <span class="field__hint">{{ t.mailing_lang_hint }}</span>
+              </div>
+              {{ ui.field(t.mailing_accent, "accent", list.accent, "text", "#111111", t.mailing_accent_hint) }}
+            </div>
+            <div class="form__row">
+              {{ ui.field(t.mailing_logo, "logo_url", list.logo_url, "text", "https://", t.mailing_logo_hint) }}
+              {{ ui.field(t.mailing_after, "after_url", list.after_url, "text", "https://", t.mailing_after_hint) }}
+            </div>
+
+            <div class="field">
+              <span class="field__label">{{ t.mailing_consent }}</span>
+              <div class="stack gap-1">
+                {{ ui.check("confirm", "1", t.mailing_confirm, list.confirm) }}
+                {{ ui.check("open", "1", t.mailing_open, list.open) }}
+              </div>
+              <span class="field__hint">{{ t.mailing_confirm_hint }}</span>
+            </div>
+
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+          </form>
+        </section>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

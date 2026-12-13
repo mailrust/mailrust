@@ -1,0 +1,314 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   The email editor.
+
+   An ordinary form with an ordinary submit: the email leaves even without a working
+   script, and an unfinished one is not lost on a page reload:
+   the draft saves itself while the person types.
+
+   The address fields are lines with a label on the left, without frames: this is the email's
+   header, not a questionnaire. The secondary things (copies, delayed sending,
+   encryption) are at hand but not in view.
+   ═══════════════════════════════════════════════════════════════════ #}
+{% import "components.html" as ui %}
+{% import "mailparts.html" as mp %}
+
+{# A reply stands under the email being replied to (`composer_inline`), and
+   then it is lighter: a one-line header, only "To" in view among the fields
+   (the rest is opened by "More"), and the quote is collapsed under a button: the
+   email itself is right there anyway. A new email takes the whole panel. #}
+{% set quoted = composer_inline and composer.reply_id %}
+<form class="composer{% if composer_inline %} composer--inline{% if composer.cc or composer.bcc or composer.error or not composer.to %} is-full{% endif %}{% endif %}"
+      method="post" action="/send" enctype="multipart/form-data" data-composer data-live
+      {%- if composer_inline %} data-inline{% endif %} data-title="{{ composer.title }}"
+      {%- if composer.names %} data-names="{{ composer.names }}"{% endif %}>
+  <header class="letter__bar">
+    {% if composer_inline %}
+    <span class="composer__mode" aria-hidden="true">{{ ui.icon("forward" if composer.mode in ["forward", "forward-raw"] else ("reply-all" if composer.mode == "reply-all" else "reply")) }}</span>
+    <h2 class="composer__title truncate">{{ composer.title }}</h2>
+    {% else %}
+    {{ ui.icon_link(here if here else "/mail", "close", t.compose_close, "", "left", 'data-close') }}
+    <h1 class="composer__title truncate">{{ composer.title }}</h1>
+    {% endif %}
+    <span class="letter__bar-tail">
+      {# The autosave state. Empty while there is nothing to save. #}
+      <span class="composer__saved" data-draft-state aria-live="polite"></span>
+      {# Minimise: the email goes into a strip at the bottom of the screen and waits there while
+         something else is being looked at. There can be several minimised ones. #}
+      {{ ui.icon_button("minimize", t.compose_minimize, "", "", "right", "button", "", "", "data-compose-min") }}
+      {% if composer_inline %}
+      {# Close the reply: back to the email; what was typed stays in drafts. #}
+      {{ ui.icon_link(here_open ~ "id=" ~ letter_id, "close", t.compose_close, "", "right", 'data-close-reply') }}
+      {% else %}
+      {{ mp.reader_mode(look, t) }}
+      {% endif %}
+    </span>
+  </header>
+
+  {% if composer.error %}
+  <div class="composer__notes">{{ ui.notice(t.compose_failed ~ ": " ~ composer.error, "bad", "alert") }}</div>
+  {% endif %}
+
+  {# Replying to all, while the person themselves is not among the email's recipients: it
+     came as a blind copy. Replying to all would show the recipients someone they were not
+     shown. We say so before sending and give a way out in one click. #}
+  {% if composer.hidden_copy %}
+  <div class="composer__notes">
+    <p class="notice notice--warn" role="status">
+      {{ ui.icon("alert") }}
+      <span class="notice__text">{{ t.reply_all_hidden }}</span>
+      <a class="btn btn--sm btn--outline" href="/mail?compose=reply&id={{ composer.reply_id }}" data-row-link>{{ t.reply_only }}</a>
+    </p>
+  </div>
+  {% endif %}
+
+  <div class="composer__lines">
+    <div class="composer__line composer__line--extra">
+      <span class="composer__label">{{ t.compose_from }}</span>
+      {{ ui.pick_from("account_id", composer.from_options, composer.account_id, composer.from_alias) }}
+    </div>
+
+    {# Address suggestions come from one's own correspondence, so the list
+       is always short and to the point. They are drawn by our panel, not the native
+       datalist: its menu is drawn by the operating system. #}
+    <div class="composer__line" data-addr>
+      <label class="composer__label" for="compose-to">{{ t.compose_to }}</label>
+      <input class="composer__input" id="compose-to" type="text" name="to" value="{{ composer.to }}"
+             autocomplete="off" spellcheck="false" required {% if not composer.to %}autofocus{% endif %}>
+      <button class="btn btn--sm composer__more" type="button" data-copies-toggle
+              aria-expanded="{{ 'true' if composer.cc or composer.bcc else 'false' }}">{{ t.compose_more if composer_inline else t.compose_copies }}</button>
+      <div class="pop composer__hints" data-addr-hints hidden></div>
+    </div>
+
+    <div class="composer__copies" data-copies{% if not (composer.cc or composer.bcc) %} hidden{% endif %}>
+      <div class="composer__line" data-addr>
+        <label class="composer__label" for="compose-cc">{{ t.compose_cc }}</label>
+        <input class="composer__input" id="compose-cc" type="text" name="cc" value="{{ composer.cc }}"
+               autocomplete="off" spellcheck="false">
+        <div class="pop composer__hints" data-addr-hints hidden></div>
+      </div>
+      <div class="composer__line" data-addr>
+        <label class="composer__label" for="compose-bcc">{{ t.compose_bcc }}</label>
+        <input class="composer__input" id="compose-bcc" type="text" name="bcc" value="{{ composer.bcc }}"
+               autocomplete="off" spellcheck="false">
+        <div class="pop composer__hints" data-addr-hints hidden></div>
+      </div>
+    </div>
+
+    <div class="composer__line composer__line--extra">
+      <label class="composer__label" for="compose-subject">{{ t.compose_subject }}</label>
+      <input class="composer__input composer__input--subject" id="compose-subject" type="text" name="subject"
+             value="{{ composer.subject }}" autocomplete="off"
+             {% if composer.to and not composer.subject %}autofocus{% endif %}>
+    </div>
+  </div>
+
+  {# The rich text editor.
+
+     We write in contenteditable, not in a textarea: emails have long stopped being bare
+     text, and without bold, lists and links the client looks unfinished.
+     Hidden fields stay next to it: before sending, the markup and text
+     are put into them, and the form goes out as an ordinary POST.
+
+     Everything typed here still goes through cleaning on the server:
+     markup from a browser cannot be trusted, even our own. #}
+  <div class="editor{% if quoted %} is-quote-folded{% endif %}">
+    <div class="editor__tools" role="toolbar" aria-label="{{ t.editor_tools }}">
+      {{ ui.icon_button("bold", t.editor_bold, "", "btn--sm", "", "button", "", "", 'data-editor-command="bold"') }}
+      {{ ui.icon_button("italic", t.editor_italic, "", "btn--sm", "", "button", "", "", 'data-editor-command="italic"') }}
+      <span class="strip__sep" aria-hidden="true"></span>
+      {{ ui.icon_button("list", t.editor_list, "", "btn--sm", "", "button", "", "", 'data-editor-command="insertUnorderedList"') }}
+      {{ ui.icon_button("list-ol", t.editor_numbers, "", "btn--sm editor__rare", "", "button", "", "", 'data-editor-command="insertOrderedList"') }}
+      {{ ui.icon_button("quote", t.editor_quote, "", "btn--sm editor__rare", "", "button", "", "", 'data-editor-command="formatBlock:blockquote"') }}
+      {{ ui.icon_button("link", t.editor_link, "", "btn--sm", "", "button", "", "", 'data-editor-link') }}
+      {# An image right in the text: a screenshot under the paragraph that
+         explains it, not "see attachment 3". It can also be pasted from the clipboard
+         or dropped onto the text with the mouse. #}
+      <label class="btn btn--icon btn--sm editor__picture" data-tip="{{ t.editor_picture }}">
+        {{ ui.icon("image") }}
+        <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple data-picture-input aria-label="{{ t.editor_picture }}">
+      </label>
+      {# Emoji with our own panel: everyone's system one is different, and not everyone
+         has one at all. The list is drawn by the script. #}
+      {% call ui.menu("smile", t.editor_emoji, "", "btn btn--icon btn--sm", "", "") %}
+        <div class="emoji" data-emoji></div>
+      {% endcall %}
+      <span class="strip__sep editor__rare" aria-hidden="true"></span>
+      {{ ui.icon_button("eraser", t.editor_clear, "", "btn--sm editor__rare", "", "button", "", "", 'data-editor-command="removeFormat"') }}
+
+      {# Templates for frequent replies. Half of business correspondence is the same
+         five paragraphs; typing them again should not be work.
+         The list is sorted by frequency: what is needed floats up by itself. #}
+      <span class="letter__bar-tail">
+        {# The assistant: write on request or fix what was written. It fixes
+           only what the person typed themselves: the signature and quote stay
+           as they were. Without a key the button leads to the settings. #}
+        {% call ui.menu("spark", t.assist_title, t.assist_short, "btn btn--sm", "right tall", "right") %}
+          {% if assist_on %}
+          <div class="stack gap-2 pop__form" data-assist>
+            <textarea class="input input--area" rows="3" placeholder="{{ t.assist_prompt }}"
+                      aria-label="{{ t.assist_prompt }}" data-assist-prompt></textarea>
+            <button class="btn btn--primary btn--sm" type="button" data-assist-task="draft">{{ ui.icon("spark") }}<span>{{ t.assist_write }}</span></button>
+            <p class="field__hint" data-assist-state aria-live="polite"></p>
+          </div>
+          <div class="pop__sep"></div>
+          <p class="pop__caption caps">{{ t.assist_rework }}</p>
+          <button class="pop__item" type="button" data-assist-task="improve"><span>{{ t.assist_improve }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="shorter"><span>{{ t.assist_shorter }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="formal"><span>{{ t.assist_formal }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="friendly"><span>{{ t.assist_friendly }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="fix"><span>{{ t.assist_fix }}</span></button>
+          {# The same, but not silently: the assistant names each mistake, and
+             whether to accept the fix is decided by the person. #}
+          <button class="pop__item" type="button" data-assist-proof><span>{{ t.assist_proof }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="english"><span>{{ t.assist_english }}</span></button>
+          <button class="pop__item" type="button" data-assist-task="russian"><span>{{ t.assist_russian }}</span></button>
+          {% else %}
+          <div class="stack gap-2 pop__form">
+            <p class="field__hint">{{ t.assist_setup }}</p>
+            <a class="btn btn--outline btn--sm" href="/settings#assistant">{{ t.assist_setup_go }}</a>
+          </div>
+          {% endif %}
+        {% endcall %}
+        {% call ui.menu("snippet", t.snips_title, t.snips_short, "btn btn--sm", "right", "right") %}
+          {% for s in snippets %}
+          <button class="pop__item" type="button" data-snip="{{ s.id }}"><span>{{ s.title }}</span></button>
+          {% else %}
+          <p class="pop__caption muted">{{ t.snips_empty }}</p>
+          {% endfor %}
+          <div class="pop__sep"></div>
+          <button class="pop__item" type="button" data-snip-save>{{ ui.icon("plus") }}<span>{{ t.snips_save }}</span></button>
+        {% endcall %}
+      </span>
+    </div>
+
+    {# The recipient and subject are already there (a reply, a forward with an address, a draft):
+       so they came to write, and the cursor goes straight into the text. #}
+    <div class="editor__text prose" contenteditable="true" role="textbox" aria-multiline="true"
+         aria-label="{{ t.compose_body }}" data-editor
+         {#- Continuation hint: the assistant suggests the next words,
+             Tab accepts. Only for those who turned it on themselves. -#}
+         {%- if assist_next %} data-assist-next{% endif %}
+         {%- if composer.to and composer.subject %} autofocus{% endif %}>{{ composer.html | safe }}</div>
+
+    {# The quote is collapsed: the email being replied to stands in full above.
+       It goes out together with the reply, as usual; the button shows it to whoever
+       wants to reply between the lines. #}
+    {% if quoted %}
+    <div class="editor__quote">
+      <button class="btn btn--icon btn--sm" type="button" data-quote-toggle aria-expanded="false"
+              data-tip="{{ t.editor_quote_show }}" data-tip-side="right" aria-label="{{ t.editor_quote_show }}">{{ ui.icon("more") }}</button>
+    </div>
+    {% endif %}
+
+    <input type="hidden" name="html" data-editor-html>
+    <textarea name="text" hidden data-editor-text>{{ composer.text }}</textarea>
+  </div>
+
+  {# Proofreading: the assistant's fixes one by one: what stands, what to replace it with and
+     why. The list is drawn by the script; until proofreading is requested, it is not there. #}
+  <section class="proof" hidden data-proof>
+    <header class="brief__head">
+      {{ ui.icon("spark", "icon--sm") }}<span class="caps" data-proof-title>{{ t.assist_proof }}</span>
+      <span class="letter__bar-tail">
+        <button class="btn btn--sm btn--outline" type="button" data-proof-all hidden>{{ t.assist_proof_all }}</button>
+        <button class="btn btn--icon btn--sm" type="button" data-proof-close aria-label="{{ t.toast_close }}">{{ ui.icon("close") }}</button>
+      </span>
+    </header>
+    <p class="proof__state" data-proof-state></p>
+    <ul class="proof__list" data-proof-list></ul>
+  </section>
+
+  {# What goes out together with the email. #}
+  <div class="composer__files" data-files-list>
+    {# A forwarded email is shown as a line: the person must see what
+       exactly goes as an attachment, not guess from the form's title. #}
+    {% if composer.attach_message %}
+    <span class="chip">{{ ui.icon("mail", "icon--sm") }}<span>{{ t.compose_attached_letter }}: {{ composer.attach_name }}</span></span>
+    {% endif %}
+    {% if composer.carry_files %}
+    <span class="chip">{{ ui.icon("clip", "icon--sm") }}<span>{{ t.compose_files_carried }}</span></span>
+    {% endif %}
+    {# Files waiting together with the draft: attached to an email
+       that did not leave or was taken off sending. The cross removes the file from
+       the draft at once; it can be chosen again with the paperclip button. #}
+    {% for file in composer.kept_files %}
+    <span class="chip" data-kept-file="{{ file.id }}">
+      <span>{{ file.name }}</span><span class="muted">{{ file.size }}</span>
+      <button class="chip__drop" type="button" data-kept-drop aria-label="{{ file.name }}">{{ ui.icon("close", "icon--sm") }}</button>
+    </span>
+    {% endfor %}
+  </div>
+
+  <input type="hidden" name="draft_id" value="{{ composer.draft_id }}" data-draft-id>
+  <input type="hidden" name="in_reply_to" value="{{ composer.in_reply_to }}">
+  <input type="hidden" name="references" value="{{ composer.references }}">
+  <input type="hidden" name="attach_message" value="{{ composer.attach_message }}">
+  <input type="hidden" name="carry_files" value="{{ composer.carry_files }}">
+  <input type="hidden" name="reply_id" value="{{ composer.reply_id }}">
+
+  <footer class="letter__foot">
+    <button class="btn btn--primary" type="submit">{{ ui.icon("send") }}<span>{{ t.compose_send }}</span></button>
+    {# Replied, and the email is dealt with: the reply goes out, the original goes to the archive.
+       Only for a reply: a new email has nothing to file away. #}
+    {% if composer.reply_id %}
+    <button class="btn btn--outline" type="submit" name="then" value="archive"
+            data-tip="{{ t.compose_send_archive_hint }}" data-tip-side="top" aria-label="{{ t.compose_send_archive }}">
+      {{ ui.icon("archive") }}<span>{{ t.compose_send_archive }}</span>
+    </button>
+    {% endif %}
+
+    {# Send later. The time goes out only with the "Schedule" button:
+       the ordinary "Send" sends at once, whatever was typed in the field. #}
+    {% call ui.menu("clock", t.compose_later, "", "btn btn--icon btn--outline", "up") %}
+      <div class="stack gap-3 pop__form">
+        {{ ui.when(t.compose_later_when, "send_at", "", t.when_pick, t.when_done, "", true) }}
+        <button class="btn btn--primary btn--sm" type="submit" name="later" value="1">{{ t.compose_later_go }}</button>
+      </div>
+    {% endcall %}
+
+    <label class="btn btn--icon btn--outline composer__attach" data-tip="{{ t.compose_attach }}" data-tip-side="top">
+      {{ ui.icon("clip") }}
+      <input type="file" name="files" multiple data-files-input aria-label="{{ t.compose_attach }}">
+    </label>
+
+    {# Email options: read receipt, encryption, signature,
+       reminder. Encryption is shown only when the recipient's key
+       exists: a button that always answers "I can't" is worse than its
+       absence. #}
+    {% call ui.menu("sliders", t.compose_options, "", "btn btn--icon btn--outline composer__opts", "up") %}
+      <div class="stack gap-3 pop__form">
+        {{ ui.check("receipt", "on", t.receipt_ask, composer.receipt) }}
+        {% if composer.can_encrypt %}{{ ui.check("encrypt", "on", t.pgp_encrypt, composer.encrypt) }}{% endif %}
+        {% if composer.can_sign %}{{ ui.check("sign", "on", t.pgp_sign, composer.sign) }}{% endif %}
+        <div class="field">
+          {# Wait for a reply. An unanswered email gets lost by itself: it goes
+             down the sent list, and it is remembered by chance. Here
+             the wait becomes explicit. #}
+          <span class="field__label">{{ t.await_when }}</span>
+          {{ ui.pick("await_days", [
+               {"value": "0", "label": t.await_off},
+               {"value": "2", "label": t.await_2},
+               {"value": "3", "label": t.await_3},
+               {"value": "7", "label": t.await_7}
+             ], composer.await_days | string, "", false, "up") }}
+          <span class="field__hint">{{ t.await_hint }}</span>
+        </div>
+      </div>
+    {% endcall %}
+
+    <span class="letter__bar-tail">
+      {# Delete the draft for good. "Close" at the top is different: it
+         leaves the email in drafts. #}
+      <button class="btn btn--icon btn--danger" type="submit" formaction="/draft/delete" formnovalidate
+              formenctype="application/x-www-form-urlencoded"
+              data-tip="{{ t.compose_delete }}" data-tip-side="right" aria-label="{{ t.compose_delete }}"
+              data-confirm="{{ t.compose_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+        {{ ui.icon("trash") }}
+      </button>
+    </span>
+  </footer>
+
+  {# Files are dropped into an email with the mouse: that is more familiar than looking for a button. #}
+  <div class="composer__drop" aria-hidden="true">{{ ui.icon("upload", "icon--lg") }}<span>{{ t.compose_drop }}</span></div>
+</form>

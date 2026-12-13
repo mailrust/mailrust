@@ -1,0 +1,23 @@
+# mailrust does not take code from outside (CONTRIBUTING.md): every pull request is
+# closed with a note pointing to issues. The job never checks out or runs the
+# pull request's code, so pull_request_target with a write token is safe here.
+name: Close pull requests
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close with a note
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr close "$PR" --repo "$REPO" --comment "Thank you for taking the time. mailrust is open source, not open contribution: all code here is written by the mailrust team, so pull requests are closed without review. If this fixes a bug or adds something useful, please open an issue that describes it (without code), and we will look at it. See CONTRIBUTING.md."

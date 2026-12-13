@@ -1,0 +1,337 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% import "mailparts.html" as mp %}
+{% block title %}{{ title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# An email or the editor is open: we mark it on the screen root. The panel
+   slides over the list and does not move it. #}
+<div class="app{% if open or composer %} is-reading{% endif %}" data-app data-here="{{ here }}">
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+
+  {% include "rail.html" %}
+
+  <main class="main main--mail" data-mail>
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ title }}</h1>
+        <span class="topbar__meta">{{ count_line }}{% if unread_here %} · {{ unread_here | plural("count_new") }}{% endif %}</span>
+      </div>
+      <div class="topbar__tools">
+        {{ mp.search(t, query, adv, shell.accounts, here, searching, assist_on, labels) }}
+      </div>
+    </header>
+
+    {# The bar above the list is also the form for actions on the ticked items.
+
+       The checkboxes lie in the list and are tied to it with the form attribute: the
+       list cannot be nested inside the form: the header already has a search form, and
+       the browser throws nested forms away, so the checkboxes would silently end up
+       belonging to nobody. #}
+    {# In the queue and in waits there is nothing to show above the list: no filter, no
+       order. An empty bar there looked like a hole above the first row. #}
+    <form class="strip" id="bulk" method="post" action="/messages/action" data-bulk data-live
+          {%- if kind in ["waiting", "outbox"] and pages <= 1 %} hidden{% endif %}>
+      <input type="hidden" name="back" value="{{ here }}">
+      <input type="hidden" name="q" value="{{ query }}">
+      <input type="hidden" name="folder" value="{{ folder }}">
+      {# The action's detail travels in a separate field: the snooze time and the label
+         id are needed by the server together with the action itself. #}
+      <input type="hidden" name="detail" value="" data-detail>
+      {# "Select all N": the action applies to the whole list, not to
+         what is ticked on the page. The line under the bar puts a one here. #}
+      <input type="hidden" name="whole" value="" data-whole>
+
+      {% if kind == "list" or kind == "drafts" %}
+      <label class="tick strip__all" data-tip="{{ t.bulk_all }}" data-tip-side="left">
+        <input type="checkbox" data-select-all aria-label="{{ t.bulk_all }}">
+        <span class="tick__box" aria-hidden="true"></span>
+      </label>
+      {% endif %}
+
+      {# While nothing is ticked: tabs. In the inbox they split mail by
+         kind: from people, newsletters, notifications: a client's email must not
+         drown between an invoice and a search engine report. The number on a tab
+         is how much in it is unread. An email can be dropped on a tab:
+         its sender moves there for good. Elsewhere the
+         tabs are three states of the list. #}
+      <div class="strip__idle">
+        {% if kinds %}
+        <nav class="tabs tabs--kinds" aria-label="{{ t.kinds_title }}">
+          {% for k in kinds %}
+          <a class="tab{% if k.on %} is-on{% endif %}" href="{{ k.href }}"{% if k.key != "all" %} data-drop="kind:{{ k.key }}"{% endif %}>
+            <span>{{ k.label }}</span>
+            {% if k.unread and k.key != "all" %}<span class="count">{{ k.unread }}</span>{% endif %}
+          </a>
+          {% endfor %}
+        </nav>
+        {% elif kind == "list" %}
+        <nav class="tabs">
+          <a class="tab{% if filter == 'all' %} is-on{% endif %}" href="{{ link_all }}">{{ t.filter_all }}</a>
+          {# On a phone the word is shorter: "Unread" alone took a third of
+             the bar, and the tabs ran into each other. #}
+          <a class="tab{% if filter == 'unread' %} is-on{% endif %}" href="{{ link_unread }}">
+            <span class="wide-only">{{ t.filter_unread }}</span><span class="narrow-only">{{ t.filter_unread_short }}</span>
+          </a>
+          <a class="tab{% if filter == 'files' %} is-on{% endif %}" href="{{ link_files }}">{{ t.filter_files }}</a>
+        </nav>
+        {% endif %}
+      </div>
+
+      {# Something is ticked: actions. The three frequent ones are words: nine nameless
+         icons in a row make people guess or wait for a tooltip. #}
+      <div class="strip__acts">
+        <span class="strip__count"><span data-selected-count>0</span> <span class="wide-only">{{ t.bulk_selected | lower }}</span></span>
+
+        {% if kind == "drafts" %}
+        <button class="btn btn--sm btn--danger" type="submit" name="action" value="drop-drafts"
+                data-confirm="{{ t.drafts_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+          {{ ui.icon("trash") }}<span>{{ t.bulk_trash }}</span>
+        </button>
+        {% else %}
+        {# A button that changes nothing is worse than none: in the archive
+           "archive" offers to move back to the inbox, in spam "spam" offers to remove
+           that brand from the email (and retrain the filter). #}
+        {% if in_archive %}
+        <button class="btn btn--sm" type="submit" name="action" value="inbox">{{ ui.icon("inbox") }}<span>{{ t.bulk_inbox }}</span></button>
+        {% else %}
+        <button class="btn btn--sm" type="submit" name="action" value="archive">{{ ui.icon("archive") }}<span>{{ t.bulk_archive }}</span></button>
+        {% endif %}
+        {% if in_junk %}
+        <button class="btn btn--sm" type="submit" name="action" value="not-spam">{{ ui.icon("inbox") }}<span>{{ t.bulk_not_spam }}</span></button>
+        {% else %}
+        <button class="btn btn--sm" type="submit" name="action" value="spam">{{ ui.icon("spam") }}<span>{{ t.bulk_spam }}</span></button>
+        {% endif %}
+
+        {# In the trash "delete" would mean "move to trash", and the email
+           is already there. We offer the only thing that makes sense: erase it
+           for good. Confirmation is mandatory: there is no way back. #}
+        {% if in_trash %}
+        <button class="btn btn--sm btn--danger" type="submit" name="action" value="purge"
+                data-confirm="{{ t.bulk_purge_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+          {{ ui.icon("trash") }}<span>{{ t.bulk_purge }}</span>
+        </button>
+        {% else %}
+        <button class="btn btn--sm btn--danger" type="submit" name="action" value="trash">{{ ui.icon("trash") }}<span>{{ t.bulk_trash }}</span></button>
+        {% endif %}
+
+        <span class="strip__sep" aria-hidden="true"></span>
+
+        {{ ui.icon_button("mail-open", t.bulk_read, "read", "btn--sm") }}
+        {{ ui.icon_button("mail", t.bulk_unread, "unread", "btn--sm") }}
+        {{ ui.icon_button("flag", t.bulk_flag, "flag", "btn--sm") }}
+        {% if in_snoozed %}
+        {{ ui.icon_button("undo", t.snooze_return, "unsnooze", "btn--sm") }}
+        {% else %}
+        {{ mp.snooze_menu(t) }}
+        {% endif %}
+        {{ mp.label_menu(labels, t) }}
+        {{ mp.move_menu(folders, t) }}
+        {# Shared mailboxes: take the ticked ones yourself or let them go. An email is
+           assigned to someone else from the email itself: there you can see who has
+           access to the mailbox. On a phone this no longer fits in the bar: there
+           assigning is done from the email. #}
+        {% if shell.assignable %}
+        <div class="wide-only">
+        {% call ui.menu("user", t.team_assign, "", "btn btn--icon btn--sm") %}
+          {{ ui.menu_action("assign", shell.user_id, t.team_take, "bulk", 0, "user") }}
+          {{ ui.menu_action("unassign", "", t.team_unassign, "bulk", 0, "close") }}
+        {% endcall %}
+        </div>
+        {% endif %}
+        {% endif %}
+      </div>
+
+      <div class="strip__tail">
+        {# An action on the whole list, not on the ticked: "mark all read",
+           and in trash and spam, "empty". Always one: there is nothing to read
+           in the trash, and a second button has no room on a phone. While something
+           is ticked it is not there: the same buttons for the ticked stand next to it, and
+           mixing them up would be too easy. #}
+        {# When the tabs are taken by email kinds, "unread only" and
+           "with files only" stand here as toggles. #}
+        {% if kinds %}
+        {{ ui.icon_link(link_all if filter == "unread" else link_unread, "mail", t.filter_unread_only, "btn--sm strip__whole" ~ (" is-on" if filter == "unread" else ""), "right") }}
+        {{ ui.icon_link(link_all if filter == "files" else link_files, "clip", t.filter_files_only, "btn--sm strip__whole" ~ (" is-on" if filter == "files" else ""), "right") }}
+        {% endif %}
+        {% if kind == "list" and unread_here and not (in_trash or in_junk) %}
+        {{ ui.icon_button("check-all", t.bulk_read_all, "read-all", "btn--sm strip__whole", "right") }}
+        {% endif %}
+        {% if can_empty %}
+        <button class="btn btn--sm btn--danger strip__whole" type="submit" name="action" value="empty"
+                data-tip="{{ t.bin_empty_trash if in_trash else t.bin_empty_junk }}" data-tip-side="right"
+                aria-label="{{ t.bin_empty_trash if in_trash else t.bin_empty_junk }}"
+                data-confirm="{{ t.bin_empty_trash_confirm if in_trash else t.bin_empty_junk_confirm }}"
+                data-confirm-yes="{{ t.bin_empty }}">
+          {{ ui.icon("trash") }}<span>{{ t.bin_empty }}</span>
+        </button>
+        {% endif %}
+        {# Order is a property of this list, not of all mail, so it is
+           here, not in the settings. In the queue and waits there is nothing
+           to sort. #}
+        {% if kind == "list" %}
+        {% call ui.menu("sort", t.sort_by, t["sort_" ~ sort], "btn btn--sm", "right", "right") %}
+          {% for s in sorts %}
+          {{ ui.menu_link(s.href, t["sort_" ~ s.key], "", s.on) }}
+          {% endfor %}
+        {% endcall %}
+        {% endif %}
+        {{ ui.pager(page, pages, page_base, has_prev, has_next, t) }}
+      </div>
+    </form>
+
+    {# The assistant's answer to a question to the mail. It stands above the list and stays
+       until closed: the source emails are opened by its links. #}
+    <section class="brief brief--answer" hidden data-answer>
+      <header class="brief__head">
+        {{ ui.icon("spark", "icon--sm") }}<span class="caps" data-answer-title></span>
+        <button class="btn btn--icon btn--sm brief__close" type="button" data-answer-close aria-label="{{ t.toast_close }}">{{ ui.icon("close") }}</button>
+      </header>
+      <div class="brief__body">
+        <p class="brief__text" data-answer-text></p>
+        <ol class="brief__list" data-answer-list></ol>
+      </div>
+    </section>
+
+    {% if kind == "waiting" %}
+    <ol class="list list--queue">
+      {% for w in waiting %}
+        {{ mp.waiting_row(w, t) }}
+      {% else %}
+        <li class="list__wide">{{ ui.empty(t.await_empty, t.await_empty_hint, "hourglass") }}</li>
+      {% endfor %}
+    </ol>
+
+    {% elif kind == "outbox" %}
+    <ol class="list list--queue">
+      {% for mail in outbox %}
+        {{ mp.outbox_row(mail, t) }}
+      {% else %}
+        <li class="list__wide">{{ ui.empty(t.outbox_empty, t.outbox_empty_hint, "outbox") }}</li>
+      {% endfor %}
+    </ol>
+
+    {% else %}
+    <ol class="list{% if multibox %} list--multi{% endif %}" data-list>
+      {# The whole page is ticked, and the list has more emails: as in Gmail,
+         we offer to select them all. The line appears when the "all"
+         checkbox lights up, and says as a number how many emails it will touch. #}
+      {% if everything %}
+      <li class="list__note" data-pick-all hidden
+          data-word-page="{{ t.pick_all_page }}" data-word-done="{{ t.pick_all_done }} {{ everything_line }}"
+          data-word-confirm="{{ t.pick_all_confirm | replace('{n}', everything_line) }}" data-total="{{ everything }}">
+        <p class="notice" role="status">
+          {{ ui.icon("check-all") }}
+          <span class="notice__text" data-pick-all-text></span>
+          <button class="btn btn--sm btn--outline" type="button" data-pick-all-go>{{ t.pick_all_go }} {{ everything_line }}</button>
+          <button class="btn btn--sm btn--outline" type="button" data-pick-all-clear hidden>{{ t.pick_all_clear }}</button>
+        </p>
+      </li>
+      {% endif %}
+      {% if server_hint %}
+      {# An empty search while emails are not downloaded lies if we keep quiet. #}
+      <li class="list__note">{{ ui.notice(t.search_partial ~ " " ~ server_hint, "warn", "info") }}</li>
+      {% endif %}
+
+      {% for group in groups %}
+        {% if group.label %}<li class="day">{{ group.label }}</li>{% endif %}
+        {% for message in group.rows %}
+          {# A draft opens in the editor, not the reader: it is finished,
+             not read. #}
+          {{ mp.row(message, t,
+               ("/mail?compose=draft&id=" ~ message.id) if kind == "drafts"
+               else (here_open ~ "id=" ~ message.id),
+               message.id == open_id,
+               kind == "drafts") }}
+        {% endfor %}
+      {% else %}
+        <li class="list__wide">
+          {% if searching %}{{ ui.empty(t.list_empty_search, t.list_empty_search_hint, "search") }}
+          {% elif filter != "all" %}{{ ui.empty(t.list_empty_filter, "", "funnel") }}
+          {% elif folder == "assigned" %}{{ ui.empty(t.team_empty, t.team_empty_hint, "user") }}
+          {% else %}{{ ui.empty(t.list_empty, t.list_empty_hint, "inbox") }}{% endif %}
+        </li>
+      {% endfor %}
+
+      {# Pages also at the end of the list: having read a hundred emails, a person should not
+         have to go back to the top for the "next" arrow. On a phone
+         they are only here: the bar above the list has no room for them. #}
+      {% if pages > 1 %}
+      <li class="list__wide list__foot">{{ ui.pager(page, pages, page_base, has_prev, has_next, t) }}</li>
+      {% endif %}
+    </ol>
+    {% endif %}
+
+    {# The status line, as in a code editor: mail freshness and keys,
+       always in view and never in the way. #}
+    <footer class="status">
+      {% if shell.synced %}
+      <span class="status__cell">{{ ui.icon("refresh", "icon--sm") }}{{ t.status_synced }} {{ shell.synced }}</span>
+      {% endif %}
+      {% if shell.broken %}
+      <a class="status__cell status__cell--bad" href="/settings#mailboxes">{{ ui.icon("alert", "icon--sm") }}{{ t.status_broken }} {{ shell.broken }}</a>
+      {% endif %}
+      <span class="status__keys" aria-hidden="true">
+        <span class="status__key"><kbd class="kbd">/</kbd>{{ t.key_search }}</span>
+        <span class="status__key"><kbd class="kbd">J</kbd><kbd class="kbd">K</kbd>{{ t.key_move }}</span>
+        <span class="status__key"><kbd class="kbd">X</kbd>{{ t.key_pick }}</span>
+        <span class="status__key"><kbd class="kbd">E</kbd>{{ t.key_archive }}</span>
+        <span class="status__key"><kbd class="kbd">Esc</kbd>{{ t.key_close }}</span>
+      </span>
+      {# The other keys are behind the question mark or this button. #}
+      <button class="status__key status__more" type="button" data-keys-open><kbd class="kbd">?</kbd>{{ t.key_all }}</button>
+    </footer>
+  </main>
+
+  {# The reading layer. Loaded separately; see reader.html. #}
+  {% include "reader.html" %}
+
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {# Undo the last action. It blocks nothing and asks nothing
+     in advance: the price of a mistake here is one click, so it is visible at once, not
+     in a menu. It hangs as long as the person set aside for undo. #}
+  {% if revert %}
+  {% call ui.toast_act("/messages/undo", revert.label, t.undo_action, t.toast_close, look.grace, revert.count) %}
+    <input type="hidden" name="token" value="{{ revert.token }}">
+    <input type="hidden" name="back" value="{{ here }}">
+    <input type="hidden" name="folder" value="{{ folder }}">
+  {% endcall %}
+  {% endif %}
+
+  {# The email has gone, but not quite. While the countdown runs, it can be brought back
+     with one button; after that the line disappears by itself. The only place
+     in the interface where time works for the person, not against. The countdown runs
+     from the real deadline in the queue, not from the page load. #}
+  {% if queued %}
+  {# Sent "and archived": undoing the send also brings back the email that was
+     replied to: its undo key travels in the address. #}
+  {% call ui.toast_act("/outbox/" ~ queued.id ~ "/cancel" ~ (("?undo=" ~ revert.token) if revert else ""), t.undo_sent, t.undo_cancel, t.toast_close, queued.left, 0, queued.left, t.sec_short, "send", "data-undo-send") %}{% endcall %}
+  {% endif %}
+
+  {% if undone == "1" %}{{ ui.toast(t.undo_done, t.toast_close, "undo") }}
+  {% elif undone == "0" %}{{ ui.toast(t.undo_expired, t.toast_close, "clock") }}{% endif %}
+
+  {% if late %}{{ ui.toast(t.undo_late, t.toast_close, "clock") }}{% endif %}
+
+  {# The result of unsubscribing and of answering an invitation. They used to stand as a bar in
+     the email itself, and went away with it as soon as it was closed. #}
+  {% if unsub == "1" %}{{ ui.toast(t.unsub_done, t.toast_close) }}
+  {% elif unsub == "0" %}{{ ui.toast(t.unsub_failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if rsvp == "1" %}{{ ui.toast(t.ics_sent, t.toast_close) }}
+  {% elif rsvp == "0" %}{{ ui.toast(t.ics_failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+
+  {# The action did not go through: we say so directly. A silent refusal looks like
+     "I pressed it and it does not work". The refusal does not disappear by itself. #}
+  {% if fail %}{{ ui.toast(t.action_failed ~ " " ~ fail, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if lone %}{{ ui.toast(t.team_failed ~ " " ~ lone, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if told %}{{ ui.toast(told, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {# The email became a task: we say so; the task itself appeared as a chip under the subject. #}
+  {% if task_said %}{{ ui.toast(task_said, t.toast_close) }}{% endif %}
+  {% if many %}{{ ui.toast(t.action_too_many, t.toast_close, "alert", "bad", 0) }}{% endif %}
+  {% if muted == "0" %}{{ ui.toast(t.mute_off, t.toast_close, "bell") }}{% endif %}
+{% endblock %}

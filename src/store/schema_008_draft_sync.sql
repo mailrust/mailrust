@@ -1,0 +1,11 @@
+-- Drafts travel to the server.
+--
+-- Until now they lived only here: an unfinished email could not be
+-- seen from a phone or another mail program. Now a draft is put into
+-- the Drafts folder on the server, though not on every keystroke
+-- but with a delay: every save over IMAP is an APPEND of the whole
+-- email, and a hundred rounds per email would turn the folder into a dump.
+--
+-- The timestamp shows what has already gone: if a draft was edited
+-- later than it was synced, it has to be sent again.
+ALTER TABLE drafts ADD COLUMN synced_at INTEGER;

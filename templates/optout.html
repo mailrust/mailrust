@@ -1,0 +1,54 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.optout_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# The unsubscribe page: seen not by our user but by the recipient of a
+   campaign or newsletter email. One question, one button, nothing from our
+   interface: no sign-in, no links inside.
+
+   Opening the page does not unsubscribe yet: links in emails are opened by
+   mail filters too. The button unsubscribes, or the recipient's mail program,
+   which sends the same request by itself. #}
+<main class="lone" data-optout="{{ stage }}">
+  {{ ui.brand(t.app_name) }}
+  <div class="lone__body">
+    {% if stage == "ask" %}
+    <h1 class="lone__title">{{ t.optout_ask }}</h1>
+    {# A newsletter email names the list: the person unsubscribes from it,
+       not from everything the sender sends. #}
+    {% if list_name %}
+    <p class="lone__text">{{ t.optout_list_text }} <strong>{{ list_name }}</strong> · <strong>{{ address }}</strong></p>
+    {% else %}
+    <p class="lone__text">{{ t.optout_ask_text }} <strong>{{ address }}</strong></p>
+    {% endif %}
+    <form method="post" action="/u/{{ token }}">
+      <button class="btn btn--primary" type="submit">{{ t.optout_yes }}</button>
+    </form>
+    {% elif stage == "left" %}
+    <h1 class="lone__title">{{ t.optout_done }}</h1>
+    <p class="lone__text">{{ t.optout_left_text }} <strong>{{ list_name }}</strong> · <strong>{{ address }}</strong></p>
+    {# Unsubscribed by mistake: come back with the same link. #}
+    {% if rejoin %}
+    <form method="post" action="/u/{{ token }}">
+      <input type="hidden" name="back" value="1">
+      <button class="btn btn--outline" type="submit">{{ t.optout_back }}</button>
+    </form>
+    {% endif %}
+    {% elif stage == "back" %}
+    <h1 class="lone__title">{{ t.optout_back_done }}</h1>
+    <p class="lone__text">{{ t.optout_back_text }} <strong>{{ list_name }}</strong></p>
+    {% elif stage == "done" %}
+    <h1 class="lone__title">{{ t.optout_done }}</h1>
+    <p class="lone__text">{{ t.optout_done_text }} <strong>{{ address }}</strong></p>
+    {% elif stage == "sample" %}
+    <h1 class="lone__title">{{ t.optout_ask }}</h1>
+    <p class="lone__text">{{ t.optout_sample }}</p>
+    {% else %}
+    <h1 class="lone__title">{{ t.optout_unknown }}</h1>
+    <p class="lone__text">{{ t.optout_unknown_text }}</p>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}

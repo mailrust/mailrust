@@ -1,0 +1,321 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   Parts of the mail screen: an email row, the action menus, search.
+
+   The "snooze", "label" and "move to folder" menus are needed twice: above the list and above
+   an open email. Here each is declared once; the form they
+   serve is named by the caller.
+   ═══════════════════════════════════════════════════════════════════ #}
+{% import "components.html" as ui %}
+
+
+{# ── An email row: the most loaded brick of the interface.
+
+   One row per email: who, what about, the start of the text, marks, where
+   it arrived and when. The link covers the whole row: there is no need to hit
+   the subject exactly. The checkbox is always visible: one hidden until hover reads
+   as missing. #}
+{# A draft is not an email from the server but our own record with its own id. It has no
+   flag or move, and the email buttons must not be drawn for it: they
+   would send the action to the email with the same id, someone else's. #}
+{# An email can be dragged with the mouse and dropped on a folder, label or tab, and
+   swiped with a finger on a phone. A draft gets neither: it is
+   not an email from the server. #}
+{% macro row(m, t, href, active=false, draft=false) %}
+<li class="row{% if m.unread %} is-unread{% endif %}{% if active %} is-open{% endif %}{% if m.flagged %} is-flagged{% endif %}{% if m.files %} row--files{% endif %}"
+    data-row="{{ m.id }}"{% if not draft %} draggable="true" data-letter data-from="{{ m.from_addr }}"{% endif %}>
+  <label class="tick row__pick">
+    <input type="checkbox" name="id" value="{{ m.id }}" form="bulk" data-row-check
+           aria-label="{{ t.select_message }}">
+    <span class="tick__box" aria-hidden="true"></span>
+  </label>
+
+  {% if draft %}
+  <span class="row__flag row__flag--none" aria-hidden="true"></span>
+  {% else %}
+  <button class="row__flag" type="submit" form="bulk" name="action"
+          value="{{ 'unflag' if m.flagged else 'flag' }}" formaction="/messages/action?one={{ m.id }}"
+          aria-label="{{ t.bulk_unflag if m.flagged else t.bulk_flag }}" aria-pressed="{{ 'true' if m.flagged else 'false' }}">
+    {{ ui.icon("flag") }}
+  </button>
+  {% endif %}
+
+  <span class="row__sender">{{ m.sender }}</span>
+
+  <a class="row__main" href="{{ href }}" data-row-link>
+    <span class="row__subject">{{ m.subject }}</span>
+    <span class="row__preview">{{ m.preview }}</span>
+  </a>
+
+  <span class="row__marks">
+    {% for label in m.labels %}{{ ui.chip(label) }}{% endfor %}
+    {% if m.snoozed %}
+    <span class="row__mark" title="{{ t.snooze_until }} {{ m.snoozed }}">{{ ui.icon("clock") }}</span>
+    {% endif %}
+    {% if m.answered %}
+    <span class="row__mark" title="{{ t.mark_answered }}">{{ ui.icon("reply") }}</span>
+    {% endif %}
+    {# A shared mailbox: who took the conversation and whether the team is discussing it. #}
+    {% if m.notes %}
+    <span class="row__mark" title="{{ t.team_talk }}: {{ m.notes }}">{{ ui.icon("quote") }}</span>
+    {% endif %}
+    {% if m.assignee %}
+    <span class="row__mate{% if m.mine %} is-mine{% endif %}" title="{{ t.team_assigned_to }} {{ m.assignee }}">{{ m.assignee }}</span>
+    {% endif %}
+    {% if m.thread_size > 1 %}<span class="row__thread" title="{{ t.thread_title }}">{{ m.thread_size }}</span>{% endif %}
+    {# A paperclip: when there are files but no chips under the subject: the email is not
+       parsed yet or the list density hides them. #}
+    {% if m.has_attachments %}
+    <span class="row__mark row__clip" title="{{ t.has_attachment }}">{{ ui.icon("clip") }}</span>
+    {% endif %}
+  </span>
+
+  <span class="row__box tone-{{ m.tone }}" title="{{ m.account_label }}">
+    <span class="dot" aria-hidden="true"></span><span class="truncate">{{ m.account_label }}</span>
+  </span>
+
+  <time class="row__time" title="{{ m.when_full }}">{{ m.when }}</time>
+
+  {# The email's files as chips under the subject, as in Gmail: an invoice is opened without
+     opening the email. What can be shown right here is shown in its own
+     window; the rest is saved. #}
+  {% if m.files %}
+  <span class="row__files">
+    {% for f in m.files %}
+    {% if f.risk %}
+    {# A dangerous file is visible already in the list, and is saved only after a question. #}
+    <a class="chip chip--file chip--risk" href="/message/{{ m.id }}/file/{{ f.index }}" download="{{ f.name }}"
+       title="{{ f.name }} — {{ f.risk_word }}" data-risk="{{ f.risk }}"
+       data-risk-ask="{{ t['risk_ask_' ~ f.risk] }}" data-risk-text="{{ t.risk_ask_text }}" data-risk-yes="{{ t.file_save }}">{{ ui.icon("alert", "icon--sm") }}<span>{{ f.name }}</span></a>
+    {% elif f.preview %}
+    <button class="chip chip--file" type="button" title="{{ f.name }}"
+            data-peek-url="/message/{{ m.id }}/file/{{ f.index }}?view=1"
+            data-peek-kind="{{ f.preview }}" data-peek-title="{{ f.name }}">{{ ui.icon("clip", "icon--sm") }}<span>{{ f.name }}</span></button>
+    {% else %}
+    <a class="chip chip--file" href="/message/{{ m.id }}/file/{{ f.index }}" download="{{ f.name }}"
+       title="{{ f.name }}">{{ ui.icon("clip", "icon--sm") }}<span>{{ f.name }}</span></a>
+    {% endif %}
+    {% endfor %}
+    {% if m.files_more %}<span class="chip chip--file"><span>+{{ m.files_more }}</span></span>{% endif %}
+  </span>
+  {% endif %}
+
+  {# Frequent actions appear under the cursor over the tail of the row and
+     send the same form as the bar above the list, only with this
+     email's id in the address: ticking it for a single click
+     is pointless. #}
+  <span class="row__quick">
+    {% if draft %}
+    <button class="btn btn--icon btn--sm btn--danger" type="submit" form="bulk" name="action" value="drop-drafts"
+            formaction="/messages/action?one={{ m.id }}" data-tip="{{ t.compose_delete }}" data-tip-side="right"
+            aria-label="{{ t.compose_delete }}"
+            data-confirm="{{ t.compose_delete_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">{{ ui.icon("trash") }}</button>
+    {% else %}
+    {{ ui.icon_button("archive", t.bulk_archive, "archive", "btn--sm", "", "submit", "bulk", "/messages/action?one=" ~ m.id) }}
+    {{ ui.icon_button("trash", t.bulk_trash, "trash", "btn--sm", "", "submit", "bulk", "/messages/action?one=" ~ m.id) }}
+    {% if m.unread %}
+    {{ ui.icon_button("mail-open", t.bulk_read, "read", "btn--sm", "right", "submit", "bulk", "/messages/action?one=" ~ m.id) }}
+    {% else %}
+    {{ ui.icon_button("mail", t.bulk_unread, "unread", "btn--sm", "right", "submit", "bulk", "/messages/action?one=" ~ m.id) }}
+    {% endif %}
+    {% endif %}
+  </span>
+</li>
+{% endmacro %}
+
+
+{# ── An email in the send queue.
+
+   Shows not "sent" but the truth: when it will leave and why it has not left.
+   While the email is here, it can be brought back to the editor whole. #}
+{% macro outbox_row(mail, t) %}
+<li class="queue{% if mail.status == 'failed' %} is-bad{% endif %}">
+  <span class="queue__main">{{ mail.subject }}</span>
+  <span class="queue__cell">{{ mail.recipients }}</span>
+  <span class="queue__meta">
+    {% if mail.status == "failed" %}{{ t.outbox_failed }}{% if mail.error %} · {{ mail.error }}{% endif %}
+    {% elif mail.scheduled %}{{ t.outbox_scheduled }} {{ mail.when }}
+    {% else %}{{ t.outbox_soon }}{% endif %}
+  </span>
+  <span class="queue__acts">
+    <form method="post" action="/outbox/{{ mail.id }}/now" data-live>
+      <button class="btn btn--sm" type="submit">{{ ui.icon("send") }}<span>{{ t.outbox_now }}</span></button>
+    </form>
+    <form method="post" action="/outbox/{{ mail.id }}/cancel" data-live>
+      <button class="btn btn--sm" type="submit">{{ ui.icon("pen") }}<span>{{ t.outbox_cancel }}</span></button>
+    </form>
+  </span>
+</li>
+{% endmacro %}
+
+
+{# ── Sent emails we are waiting for a reply to. Overdue ones are marked:
+   they are the reason to open this list. #}
+{# Rows come in two kinds. A wait the person set themselves, with a due date.
+   And an email that has simply been met with long silence: it has no due date, but it
+   can be opened, and removed the same way if no reply was expected. #}
+{% macro waiting_row(w, t) %}
+<li class="queue{% if w.overdue %} is-late{% endif %}">
+  {% if w.silent %}
+  <a class="queue__main link" href="/mail?folder=sent&id={{ w.message }}">{{ w.subject }}</a>
+  {% else %}
+  <span class="queue__main">{{ w.subject }}</span>
+  {% endif %}
+  <span class="queue__cell">{{ w.to }}</span>
+  <span class="queue__meta">
+    {{ t.await_sent }} {{ w.sent }} ·
+    {% if w.silent %}{{ t.await_silent }} {{ w.days_line }}
+    {% elif w.overdue %}{{ t.await_overdue }}{% else %}{{ t.await_due }} {{ w.due }}{% endif %}
+  </span>
+  <span class="queue__acts">
+    <form method="post" action="/followups" data-live>
+      {% if w.silent %}<input type="hidden" name="message" value="{{ w.message }}">
+      {% else %}<input type="hidden" name="id" value="{{ w.id }}">{% endif %}
+      <button class="btn btn--sm" type="submit">{{ ui.icon("check") }}<span>{{ t.await_close }}</span></button>
+    </form>
+  </span>
+</li>
+{% endmacro %}
+
+
+{# ── Expand the email panel to everything except the sidebar, and collapse it
+   back. The choice is remembered in a cookie: it is a habit, not a one-off decision,
+   and the server draws the panel at the right size at once. #}
+{% macro reader_mode(look, t) %}
+{% set wide = look.reader == "wide" %}
+<button class="btn btn--icon reader__mode" type="button" data-reader-mode
+        data-tip="{{ t.reader_collapse if wide else t.reader_expand }}" data-tip-side="right"
+        aria-label="{{ t.reader_collapse if wide else t.reader_expand }}">
+  {{ ui.icon("collapse" if wide else "expand") }}
+</button>
+{% endmacro %}
+
+
+{# ── Snooze until a time.
+
+   The times are named the human way: an email is snoozed not "for 17 hours" but
+   until the moment someone can deal with it. Your own time is the last item:
+   it is needed least of all. #}
+{% macro snooze_menu(t, form_id="bulk", cls="btn btn--icon btn--sm", side="") %}
+{% call ui.menu("clock", t.snooze, "", cls, side) %}
+  {{ ui.menu_action("snooze", "later", t.snooze_later, form_id) }}
+  {{ ui.menu_action("snooze", "evening", t.snooze_evening, form_id) }}
+  {{ ui.menu_action("snooze", "tomorrow", t.snooze_tomorrow, form_id) }}
+  {{ ui.menu_action("snooze", "weekend", t.snooze_weekend, form_id) }}
+  {{ ui.menu_action("snooze", "monday", t.snooze_monday, form_id) }}
+  {{ ui.menu_action("snooze", "week", t.snooze_week, form_id) }}
+  <div class="pop__sep"></div>
+  {# Your own time: pick a day and hour, press "Snooze", and the email goes with
+     the same action as the ready-made times above. #}
+  <div class="pop__field">
+    {{ ui.when(t.snooze_own, "", "", t.when_pick, t.snooze, "", true, 'data-snooze-at data-detail-form="' ~ form_id ~ '"') }}
+  </div>
+{% endcall %}
+{% endmacro %}
+
+{# Add a label. Separate from folders on purpose: a label stays on the email
+   where it lies, while moving changes the place itself. #}
+{% macro label_menu(labels, t, form_id="bulk", cls="btn btn--icon btn--sm", side="") %}
+{% call ui.menu("tag", t.label_put, "", cls, side) %}
+  {% for label in labels %}
+  {{ ui.menu_action("label", label.id, label.name, form_id, label.tone) }}
+  {% endfor %}
+  {% if labels %}<div class="pop__sep"></div>{% endif %}
+  {{ ui.menu_link("/settings#labels", t.label_manage, "settings") }}
+{% endcall %}
+{% endmacro %}
+
+{# Move: to the archive, to your own folder, back to the inbox. #}
+{% macro move_menu(folders, t, form_id="bulk", cls="btn btn--icon btn--sm", side="") %}
+{% call ui.menu("move", t.move_to, "", cls, side) %}
+  {{ ui.menu_action("inbox", "", t.folder_inbox, form_id, 0, "inbox") }}
+  {{ ui.menu_action("archive", "", t.folder_archive, form_id, 0, "archive") }}
+  {% if folders %}<div class="pop__sep"></div>{% endif %}
+  {% for f in folders %}
+  {{ ui.menu_action("move", f.id, f.name, form_id, 0, "folder") }}
+  {% endfor %}
+{% endcall %}
+{% endmacro %}
+
+
+{# ── Search. The line, and under it the email fields.
+
+   Gmail hides the refinements in a separate window over the screen; here
+   the panel opens right under the line and stays part of the page: its
+   address can be copied to come back to the same query. #}
+{# `assist`: the assistant is connected, so "ask" stands next to search.
+   `labels`: the person's labels; their names are suggested after `label:`. #}
+{% macro search(t, value, adv, accounts, here, searching, assist=false, labels=[]) %}
+<form class="search" method="get" action="/mail" role="search" data-search data-live
+      data-labels="{{ labels | map(attribute='name') | list | tojson }}">
+  <div class="search__bar">
+    {{ ui.icon("search") }}
+    <input class="search__input" type="search" name="q" value="{{ value }}"
+           placeholder="{{ t.search_placeholder }}" autocomplete="off" spellcheck="false"
+           aria-label="{{ t.search_placeholder }}" data-search-input
+           data-placeholder-short="{{ t.search_short }}">
+    {% if searching %}
+    {# Save what was found. The button exists only while a search is running:
+       there is nothing to save in an empty query. #}
+    <button class="btn btn--icon btn--sm" type="button" data-search-save
+            data-tip="{{ t.search_save }}" aria-label="{{ t.search_save }}">{{ ui.icon("bookmark") }}</button>
+    {{ ui.icon_link("/mail", "close", t.search_close, "btn--sm") }}
+    {% else %}
+    <kbd class="kbd" aria-hidden="true">/</kbd>
+    {% endif %}
+    {# A question to the mail in words: "when did the hosting invoice come".
+       The assistant finds the emails itself and answers from them. #}
+    {% if assist %}
+    <button class="btn btn--icon btn--sm" type="button" data-assist-ask
+            data-tip="{{ t.assist_ask }}" data-tip-side="right" aria-label="{{ t.assist_ask }}">{{ ui.icon("spark") }}</button>
+    {% endif %}
+    <button class="btn btn--icon btn--sm" type="button" data-search-toggle aria-expanded="false"
+            data-tip="{{ t.search_options }}" data-tip-side="right" aria-label="{{ t.search_options }}">
+      {{ ui.icon("sliders") }}
+    </button>
+  </div>
+
+  {# Refinements are typed right in the line, as in Gmail: `from:olga
+     has:attachment`. Under the line are hints: which words exist and what they
+     mean, people after `from:`, labels after `label:`, recent queries.
+     The list is drawn by the script. #}
+  <div class="pop search__hints" data-search-hints hidden></div>
+
+  <div class="pop pop--right pop--pad search__panel" data-search-panel hidden>
+    <div class="search__grid">
+      <label class="field__label" for="search-from">{{ t.search_from }}</label>
+      <input class="input" id="search-from" type="text" name="from" value="{{ adv.from }}" autocomplete="off">
+
+      <label class="field__label" for="search-to">{{ t.search_to }}</label>
+      <input class="input" id="search-to" type="text" name="to" value="{{ adv.to }}" autocomplete="off">
+
+      <label class="field__label" for="search-subj">{{ t.compose_subject }}</label>
+      <input class="input" id="search-subj" type="text" name="subj" value="{{ adv.subj }}" autocomplete="off">
+
+      {# Singular: one mailbox is chosen, not several. #}
+      <span class="field__label">{{ t.letter_box }}</span>
+      {{ ui.pick_box("box_id", accounts, adv.box_id, t.search_any_box) }}
+
+      <span class="field__label">{{ t.search_period }}</span>
+      {{ ui.pick("days", [
+           {"value": "",    "label": t.search_any_time},
+           {"value": "1",   "label": t.search_day},
+           {"value": "7",   "label": t.search_week},
+           {"value": "30",  "label": t.search_month},
+           {"value": "365", "label": t.search_year}
+         ], adv.days | string if adv.days else "") }}
+
+      <span></span>
+      <div class="cluster gap-4">
+        {{ ui.check("att", "1", t.search_has_files, adv.att) }}
+        {{ ui.check("unseen", "1", t.search_unread_only, adv.unseen) }}
+      </div>
+    </div>
+
+    <div class="search__foot">
+      <a class="btn" href="/mail">{{ t.search_reset }}</a>
+      <button class="btn btn--primary" type="submit">{{ t.search_do }}</button>
+    </div>
+  </div>
+</form>
+{% endmacro %}

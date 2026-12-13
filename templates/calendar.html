@@ -1,0 +1,323 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.cal_title }} — {{ t.app_name }}{% endblock %}
+
+{# The booking page as a form: it creates a new one and edits an existing one. #}
+{% macro booking_form(p, t, shell, zones, booking, zone_own) %}
+<form class="form form--wide" method="post" action="/calendar/booking" data-booking-form="{{ p.id or 0 }}">
+  <input type="hidden" name="action" value="save">
+  <input type="hidden" name="id" value="{{ p.id or 0 }}">
+  <div class="form__row">
+    {{ ui.field(t.meet_f_title, "title", p.title, "text", t.meet_f_title_sample, "", true) }}
+    <div class="field">
+      <span class="field__label">{{ t.meet_f_minutes }}</span>
+      {{ ui.pick("minutes", booking.minutes, p.minutes or 30) }}
+    </div>
+  </div>
+  <div class="field">
+    <span class="field__label">{{ t.meet_f_days }}</span>
+    <div class="cluster gap-3" data-booking-days>
+      {% for d in booking.weekdays %}{{ ui.check("day", d.value, d.label, (d.value in p.days) if p.id else d.value < 6) }}{% endfor %}
+    </div>
+  </div>
+  <div class="form__row">
+    {{ ui.field(t.outreach_from_hour, "from_hour", p.from_hour if p.id else 10, "number", "", "", false, false, "off", false, "", 'min="0" max="23"') }}
+    {{ ui.field(t.outreach_to_hour, "to_hour", p.to_hour if p.id else 18, "number", "", "", false, false, "off", false, "", 'min="1" max="24"') }}
+    <div class="field">
+      <span class="field__label">{{ t.meet_f_zone }}</span>
+      {{ ui.pick("timezone", zones[1:], p.timezone if p.id else zone_own) }}
+    </div>
+  </div>
+  <div class="form__row">
+    {{ ui.field(t.meet_f_notice, "notice_hours", p.notice_hours if p.id else 4, "number", "", "", false, false, "off", false, "", 'min="0" max="720"') }}
+    {{ ui.field(t.meet_f_horizon, "horizon_days", p.horizon_days if p.id else 14, "number", "", "", false, false, "off", false, "", 'min="1" max="90"') }}
+    {{ ui.field(t.meet_f_gap, "gap_minutes", p.gap_minutes if p.id else 0, "number", "", "", false, false, "off", false, "", 'min="0" max="120" step="5"') }}
+  </div>
+  <div class="field">
+    <span class="field__label">{{ t.meet_f_box }}</span>
+    {{ ui.pick_box("account_id", shell.accounts, p.account_id or 0) }}
+  </div>
+  {{ ui.field(t.meet_f_where, "location", p.location, "text", t.meet_f_where_sample) }}
+  {{ ui.area(t.meet_f_note, "note", p.note, 2) }}
+  {{ ui.field(t.meet_f_slug, "slug", p.slug, "text", "intro", t.meet_f_slug_hint) }}
+  {{ ui.check("active", "1", t.meet_f_active, p.active if p.id else true) }}
+  <div class="form__foot"><button class="btn btn--primary" type="submit">{{ t.settings_save if p.id else t.meet_create }}</button></div>
+</form>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Calendar.
+
+   Opens on the week: the nearest days are what you work with. The month is next to it,
+   as a second view: it answers "which day is free" and "when was that".
+   Events come from invitations in the mail, and from here one can go back to the
+   email where the event was agreed.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main main--mail">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.cal_title }}</h1>
+        <span class="topbar__meta">{{ title }}</span>
+      </div>
+
+      <div class="topbar__tools">
+        {# Subscription: a phone or computer calendar fetches events by itself
+           from a secret address. The address is shown once, below, on
+           the page itself; here, whether it exists and is used. #}
+        {% call ui.menu("link", t.cal_feed, "", "btn btn--icon", "right pad", "right") %}
+          <div class="feedpop stack gap-3" data-cal-feed>
+            <p class="section__hint">{{ t.cal_feed_hint }}</p>
+            {% if feed.on %}
+            <p class="section__hint" data-cal-feed-state>{{ t.cal_feed_since }} {{ feed.created }} · {% if feed.fetched %}{{ t.cal_feed_fetched }} {{ feed.fetched }}{% else %}{{ t.cal_feed_unused }}{% endif %}</p>
+            <div class="cluster gap-2">
+              <form method="post" action="/calendar/feed"
+                    data-confirm="{{ t.cal_feed_again_confirm }}" data-confirm-yes="{{ t.cal_feed_again }}">
+                <input type="hidden" name="action" value="make">
+                <button class="btn btn--outline" type="submit">{{ ui.icon("refresh") }}<span>{{ t.cal_feed_again }}</span></button>
+              </form>
+              <form method="post" action="/calendar/feed"
+                    data-confirm="{{ t.cal_feed_drop_confirm }}" data-confirm-yes="{{ t.cal_feed_drop }}">
+                <input type="hidden" name="action" value="drop">
+                <button class="btn btn--danger" type="submit">{{ t.cal_feed_drop }}</button>
+              </form>
+            </div>
+            {% else %}
+            <form method="post" action="/calendar/feed">
+              <input type="hidden" name="action" value="make">
+              <button class="btn btn--primary" type="submit">{{ ui.icon("link") }}<span>{{ t.cal_feed_make }}</span></button>
+            </form>
+            {% endif %}
+          </div>
+        {% endcall %}
+        {# A new event. The form opens on a button instead of taking
+           room permanently: a calendar is looked at more often than filled in. #}
+        {% if shell.accounts %}
+        {% call ui.menu("plus", t.cal_new, t.cal_new, "btn btn--primary", "right pad", "right") %}
+          <form class="form meetform" method="post" action="/calendar/new">
+            {{ ui.field(t.cal_what, "summary", "", "text", "", "", true, false, "off", true) }}
+            {{ ui.when(t.cal_when, "starts_at", "", t.when_pick, t.when_done, "", true) }}
+            <div class="form__row">
+              {{ ui.field(t.cal_minutes, "minutes", "60", "number", "", "", false, true, "off", false, "", 'min="5" max="1440" step="5"') }}
+              {{ ui.field(t.cal_where, "location", "", "text", "Zoom") }}
+            </div>
+            <div class="field">
+              <span class="field__label">{{ t.cal_from }}</span>
+              {{ ui.pick_box("account_id", shell.accounts, 0) }}
+            </div>
+            {{ ui.area(t.cal_guests, "attendees", "", 2, "olga@example.com, max@example.com", t.cal_guests_hint) }}
+            <div class="form__foot">
+              <button class="btn btn--primary" type="submit">{{ t.cal_create }}</button>
+            </div>
+          </form>
+        {% endcall %}
+        {% endif %}
+      </div>
+    </header>
+
+    {# A bar as above the email list: on the left which view, on the right where
+       to page. In the header there was not enough room for all of it on a phone. #}
+    <div class="strip">
+      <div class="strip__idle">
+        <nav class="tabs">
+          <a class="tab{% if view == 'week' %} is-on{% endif %}" href="/calendar">{{ t.cal_week }}</a>
+          <a class="tab{% if view == 'month' %} is-on{% endif %}" href="/calendar?view=month">{{ t.cal_month }}</a>
+          <a class="tab{% if view == 'booking' %} is-on{% endif %}" href="/calendar?view=booking" data-booking-tab>{{ t.cal_booking }}</a>
+        </nav>
+      </div>
+      <div class="strip__tail">
+        {% if view == "booking" %}
+        {% elif view == "month" %}
+        {{ ui.icon_link("/calendar?view=month&month=" ~ (month - 1), "chevron-left", t.cal_prev_month, "btn--sm", "right") }}
+        <a class="btn btn--sm btn--outline{% if month == 0 %} is-off{% endif %}" href="/calendar?view=month">{{ t.cal_this_month }}</a>
+        {{ ui.icon_link("/calendar?view=month&month=" ~ (month + 1), "chevron-right", t.cal_next_month, "btn--sm", "right") }}
+        {% else %}
+        {{ ui.icon_link("/calendar?week=" ~ (week - 1), "chevron-left", t.cal_prev, "btn--sm", "right") }}
+        <a class="btn btn--sm btn--outline{% if week == 0 %} is-off{% endif %}" href="/calendar">{{ t.cal_today }}</a>
+        {{ ui.icon_link("/calendar?week=" ~ (week + 1), "chevron-right", t.cal_next, "btn--sm", "right") }}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if view == "booking" %}
+    {# Booking: the pages people book through and who has already
+       booked. The events themselves sit in the week grid, like any others. #}
+    <div class="page">
+      <div class="page__body">
+        <section class="card" data-booking-pages>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.meet_pages }}</h2>
+            <span class="card__more">{{ booking.pages | length }}</span>
+          </header>
+          <p class="card__hint">{{ t.meet_pages_hint }}</p>
+
+          {% for p in booking.pages %}
+          <details class="fold" data-booking-page="{{ p.id }}">
+            <summary class="fold__head">
+              {{ ui.icon("chevron-right") }}
+              <span class="truncate">{{ p.title }}</span>
+              <span class="muted truncate">{{ p.minutes }} {{ t.meet_min }} · {{ p.days_text }} · {{ p.from_hour }}:00–{{ p.to_hour }}:00</span>
+              {{ ui.badge(t.meet_orphan if p.orphan else (t.meet_on if p.active else t.meet_off), "bad" if p.orphan else ("ok" if p.active else "")) }}
+            </summary>
+            <div class="fold__body stack gap-4">
+              <div class="copyline">
+                <a class="link mono truncate" href="{{ p.url }}" target="_blank" rel="noopener noreferrer" data-copy-source>{{ p.url }}</a>
+                <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+              </div>
+              {{ booking_form(p, t, shell, zones, booking, zone_own) }}
+              <form method="post" action="/calendar/booking"
+                    data-confirm="{{ t.meet_drop_confirm }}" data-confirm-yes="{{ t.dialog_delete }}">
+                <input type="hidden" name="action" value="drop">
+                <input type="hidden" name="id" value="{{ p.id }}">
+                <button class="btn btn--sm btn--danger" type="submit">{{ ui.icon("trash") }}<span>{{ t.meet_drop }}</span></button>
+              </form>
+            </div>
+          </details>
+          {% endfor %}
+
+          {% if shell.accounts %}
+          <details class="fold"{% if not booking.pages %} open{% endif %} data-booking-new>
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.meet_new }}</span></summary>
+            <div class="fold__body">{{ booking_form({}, t, shell, zones, booking, zone_own) }}</div>
+          </details>
+          {% endif %}
+        </section>
+
+        <section class="card" data-booking-ahead>
+          <header class="card__head">
+            <h2 class="card__title">{{ t.meet_ahead }}</h2>
+            <span class="card__more">{{ booking.ahead | length }}</span>
+          </header>
+          {% if booking.ahead %}
+          <ul class="journal">
+            {% for b in booking.ahead %}
+            <li class="journal__row">
+              <span class="journal__when">{{ b.when }}</span>
+              <span class="journal__what">{{ b.name }} <a class="link" href="{{ b.thread_url }}">{{ b.email }}</a>{% if b.page %} <span class="muted">· {{ b.page }}</span>{% endif %}{% if b.note %} <span class="muted">— {{ b.note }}</span>{% endif %}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="card__hint">{{ t.meet_ahead_none }}</p>
+          {% endif %}
+        </section>
+      </div>
+    </div>
+    {% else %}
+    <div class="page page--fill">
+      {# A subscription address just issued. The only time it is
+         visible: we keep a fingerprint. #}
+      {% if feed.fresh %}
+      <div class="calfeed" data-cal-feed-fresh>
+        {{ ui.notice(t.cal_feed_once, "warn", "link") }}
+        <div class="copyline">
+          <code class="mono truncate" data-copy-source>{{ feed.fresh }}</code>
+          <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+        </div>
+        <p class="section__hint">{{ t.cal_feed_how }}</p>
+      </div>
+      {% endif %}
+      {% if view == "month" %}
+      {# The month. A cell links to the week of its day: there are the full events and
+         everything that can be done with them. On a phone words do not fit
+         in a cell: the number and marks by event count remain. #}
+      <div class="month">
+        {% for name in weekdays %}<span class="month__dow caps">{{ name }}</span>{% endfor %}
+        {% for day in days %}
+        <a class="month__day{% if not day.inside %} is-out{% endif %}{% if day.today %} is-today{% endif %}{% if day.past %} is-past{% endif %}"
+           href="/calendar?week={{ day.week }}">
+          <span class="month__num">{{ day.number }}</span>
+          {% for e in day.events %}
+          <span class="month__event{% if e.cancelled %} is-off{% endif %}"><span class="month__time">{{ e.time }}</span> {{ e.summary }}</span>
+          {% endfor %}
+          {% if day.more %}<span class="month__more">+{{ day.more }} {{ t.cal_more }}</span>{% endif %}
+          {% if day.count %}
+          <span class="month__dots" aria-hidden="true">
+            {% for e in day.events %}<span class="dot"></span>{% endfor %}
+          </span>
+          {% endif %}
+        </a>
+        {% endfor %}
+      </div>
+
+      {% if not count %}
+      <p class="week__empty">{{ t.cal_empty_month }}. {{ t.cal_empty_hint }}</p>
+      {% endif %}
+
+      {% else %}
+      <ol class="week">
+        {% for day in days %}
+        <li class="week__day{% if day.today %} is-today{% endif %}{% if day.past %} is-past{% endif %}">
+          <div class="week__head">
+            <span class="week__name">{{ day.weekday }}</span>
+            <span class="week__num">{{ day.number }}</span>
+          </div>
+
+          <ul class="week__list">
+            {% for e in day.events %}
+            <li class="meet{% if e.cancelled %} is-off{% endif %}{% if e.answer %} meet--{{ e.answer }}{% endif %}">
+              <span class="meet__time">{{ e.time }}{% if e.until %} – {{ e.until }}{% endif %}</span>
+              {# The link leads to the email: almost always a question about an event is
+                 a question about the thread it grew from. #}
+              {% if e.message_id %}
+              <a class="meet__name" href="/mail?id={{ e.message_id }}">{{ e.summary }}</a>
+              {% else %}
+              <span class="meet__name">{{ e.summary }}</span>
+              {% endif %}
+              {% if e.location %}<span class="meet__where">{{ e.location }}</span>{% endif %}
+
+              {# Our reply. An event with no reply and an event we
+                 agreed to are different things, and it must show without
+                 opening the email. #}
+              {% if e.answer or e.repeats or e.cancelled %}
+              <span class="meet__marks">
+                {% if e.cancelled %}{{ ui.badge(t.cal_cancelled, "bad") }}
+                {% elif e.answer %}{{ ui.badge(t["cal_answer_" ~ e.answer], "ok" if e.answer == "yes" else ("bad" if e.answer == "no" else "warn")) }}{% endif %}
+                {% if e.repeats %}<span class="meet__repeat" title="{{ t.cal_repeats }}">{{ ui.icon("repeat", "icon--sm") }}</span>{% endif %}
+              </span>
+              {% endif %}
+
+              {# One's own event can be cancelled: the attendees get a cancellation, and
+                 it stays crossed out in the grid. An already cancelled one can be
+                 removed entirely. Other people's events are answered from the email. #}
+              {% if e.own and (not e.cancelled or e.loose) %}
+              <form class="meet__act" method="post" action="/calendar/event">
+                <input type="hidden" name="id" value="{{ e.id }}">
+                <input type="hidden" name="week" value="{{ week }}">
+                {% if e.cancelled %}
+                <button class="btn btn--icon btn--sm" type="submit" name="action" value="remove"
+                        data-tip="{{ t.cal_remove }}" data-tip-side="right" aria-label="{{ t.cal_remove }}">{{ ui.icon("trash") }}</button>
+                {% else %}
+                <button class="btn btn--icon btn--sm" type="submit" name="action" value="cancel"
+                        data-tip="{{ t.cal_cancel }}" data-tip-side="right" aria-label="{{ t.cal_cancel }}"
+                        data-confirm="{{ t.cal_cancel_confirm }}" data-confirm-yes="{{ t.cal_cancel }}">{{ ui.icon("close") }}</button>
+                {% endif %}
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% endfor %}
+      </ol>
+
+      {% if not count %}
+      <p class="week__empty">{{ t.cal_empty }}. {{ t.cal_empty_hint }}</p>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

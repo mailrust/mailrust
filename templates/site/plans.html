@@ -1,0 +1,71 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══ Prices: the plans block ═══════════════════════════════════════
+   Shared by the home page (with its own heading, `pricing_head`) and /pricing
+   (under the page heading). Needs `price` and `price_json` from the handler. #}
+{% import "site/parts.html" as p %}
+<section class="frame section{% if not pricing_head %} section--plans{% endif %}" id="pricing" aria-labelledby="{{ 'pricing-title' if pricing_head else 'pr-title' }}">
+  {{ p.crosses() }}
+  {% if pricing_head %}{{ p.head("06", w.pricing_kicker, w.pricing_title, "pricing", "sm") }}{% endif %}
+  {# Billing: yearly by default. Two radios before the plans switch the terms with CSS
+     alone, so the page works without scripts; the labels are the visible switch. #}
+  <input class="billing__state sr" type="radio" name="billing" id="bill-year" checked>
+  <input class="billing__state sr" type="radio" name="billing" id="bill-month">
+  <div class="billing" role="group" aria-label="{{ w.billing_label }}">
+    <label class="billing__opt billing__opt--year" for="bill-year">{{ w.billing_year }} <span class="tag">{{ w.billing_year_note }}</span></label>
+    <label class="billing__opt billing__opt--month" for="bill-month">{{ w.billing_month }}</label>
+  </div>
+  <div class="plans">
+    {% for plan in w.plans %}
+    {% if plan.slider %}
+    {# Business is sold per mailbox. Every stop of the slider comes counted from the
+       server (`price`), the script only swaps the numbers in; without it the page shows
+       the starting stop and its links still buy it. #}
+    {% set s = price.steps[price.start] %}
+    <article class="plan plan--main" data-price="{{ price_json }}">
+      <h3 class="plan__name">{{ plan.name }}</h3>
+      <div class="plan__term plan__term--year">
+        <p class="plan__price" data-price-year>{{ s.year }}</p>
+        <p class="plan__per" data-per-year data-template="{{ plan.year_per }}">{{ plan.year_per | replace("{boxes}", s.boxes) | replace("{full}", s.year_full) }}</p>
+      </div>
+      <div class="plan__term plan__term--month">
+        <p class="plan__price" data-price-month>{{ s.month }}</p>
+        <p class="plan__per" data-per-month data-template="{{ plan.month_per }}">{{ plan.month_per | replace("{boxes}", s.boxes) }}</p>
+      </div>
+      <div class="plan__boxes">
+        {# The slider jumps between stops; the field takes any number, 11 or 37. #}
+        <label class="plan__boxes-label" for="boxes-count">{{ plan.boxes_label }}
+          <input class="plan__count" id="boxes-count" type="number" inputmode="numeric" min="{{ price.min }}" max="{{ price.max }}" step="1" value="{{ s.boxes }}" aria-label="{{ plan.boxes_input }}" data-boxes></label>
+        <input class="plan__slider" id="boxes" type="range" min="0" max="{{ price.last }}" step="1" value="{{ price.start }}" aria-label="{{ plan.boxes_label }}" aria-valuetext="{{ s.boxes }}" data-slider>
+        {# Where the price of one more mailbox drops: the edges of the ranges. #}
+        <div class="plan__scale" aria-hidden="true">
+          {% for step in price.steps %}{% if step.edge %}
+          <span class="plan__tick" style="--at: {{ loop.index0 / price.last }}">{{ step.boxes }}</span>
+          {% endif %}{% endfor %}
+        </div>
+        <p class="plan__next" data-next data-template="{{ plan.next }}">{{ plan.next | replace("{next}", s.next) }}</p>
+        <p class="plan__hint">{{ plan.boxes_hint }}</p>
+      </div>
+      <ul class="plan__list">{% for item in plan["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+      <a class="btn btn--accent btn--lg plan__cta plan__term--year" href="/buy?plan=business&amp;interval=year&amp;boxes={{ s.boxes }}" data-buy="year">{{ plan.year_cta }}</a>
+      <a class="btn btn--accent btn--lg plan__cta plan__term--month" href="/buy?plan=business&amp;interval=month&amp;boxes={{ s.boxes }}" data-buy="month">{{ plan.month_cta }}</a>
+    </article>
+    {% else %}
+    <article class="plan">
+      <h3 class="plan__name">{{ plan.name }}</h3>
+      {% for term in ["free", "year", "month"] %}{% if plan[term] %}
+      <div class="plan__term plan__term--{{ term }}">
+        <p class="plan__price">{{ plan[term].price }}</p>
+        <p class="plan__per">{{ plan[term].per }}</p>
+      </div>
+      {% endif %}{% endfor %}
+      <ul class="plan__list">{% for item in plan["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% for term in ["free", "year", "month"] %}{% if plan[term] %}
+      <a class="btn btn--outline btn--lg plan__cta plan__term--{{ term }}" href="{{ plan[term].href }}">{{ plan[term].cta }}</a>
+      {% endif %}{% endfor %}
+    </article>
+    {% endif %}
+    {% endfor %}
+  </div>
+  <p class="plans__partners">{{ w.pricing_partners }} <a href="{{ w.pricing_partners_href }}">{{ w.pricing_partners_cta }}</a></p>
+  <p class="note">{{ w.pricing_note }}</p>
+</section>

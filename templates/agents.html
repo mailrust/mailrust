@@ -1,0 +1,203 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% import "agent_rights.html" as rights %}
+{% block title %}{{ t.agents_title }} — {{ t.app_name }}{% endblock %}
+
+{% macro section(id, title, hint="") %}
+<section class="section" id="{{ id }}">
+  <header class="section__head">
+    <h2 class="section__title">{{ title }}</h2>
+    {% if hint %}<p class="section__hint">{{ hint }}</p>{% endif %}
+  </header>
+  <div class="section__body">
+    {{ caller() }}
+  </div>
+</section>
+{% endmacro %}
+
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Agents.
+
+   AI programs a person gave access to their mail over MCP: Claude,
+   ChatGPT, Cursor, custom ones. At the top: their emails waiting for approval: the
+   only thing that will not move without a person. Then the agents themselves with
+   their rights, a new agent and how to connect it.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.agents_title }}</h1>
+        <span class="topbar__meta" data-agents-meta>{{ t.agents_meta | replace("{n}", live_count) | replace("{m}", waiting | length) }}</span>
+      </div>
+    </header>
+
+    <div class="page page--split" data-spy>
+      <nav class="toc" aria-label="{{ t.agents_title }}">
+        <a class="toc__item" href="#waiting">{{ t.agents_waiting }}{% if waiting %} <span class="count count--unread">{{ waiting | length }}</span>{% endif %}</a>
+        <a class="toc__item" href="#agents">{{ t.agents_list }}</a>
+        <a class="toc__item" href="#new">{{ t.agents_new }}</a>
+        <a class="toc__item" href="#connect">{{ t.agents_connect }}</a>
+      </nav>
+
+      <div class="page__body page__body--form">
+        {# ══ Waiting for approval ═════════════════════════════════════════ #}
+        {% call section("waiting", t.agents_waiting, t.agents_waiting_hint) %}
+          {% if waiting %}
+          <div class="stack gap-3" data-agents-waiting>
+            {% for w in waiting %}
+            <details class="fold agentmail" data-agent-send="{{ w.id }}"{% if loop.first %} open{% endif %}>
+              <summary class="fold__head">
+                {{ ui.icon("chevron-right") }}<span class="truncate">{{ w.agent }} · {{ w.kind }} · {{ w.summary }}</span>
+                <span class="fold__meta nowrap">{{ w.when }}</span>
+              </summary>
+              <div class="fold__body stack gap-3">
+                <div class="table table--facts">
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.agents_mail_from }}</span><span class="table__cell table__cell--meta">{{ w.from }}</span></div>
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.agents_mail_to }}</span><span class="table__cell table__cell--meta">{{ w.to }}</span></div>
+                  {% if w.cc %}<div class="table__row"><span class="table__cell table__cell--main">{{ t.agents_mail_cc }}</span><span class="table__cell table__cell--meta">{{ w.cc }}</span></div>{% endif %}
+                  {% if w.bcc %}<div class="table__row"><span class="table__cell table__cell--main">{{ t.agents_mail_bcc }}</span><span class="table__cell table__cell--meta">{{ w.bcc }}</span></div>{% endif %}
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.agents_mail_subject }}</span><span class="table__cell table__cell--meta">{{ w.subject }}</span></div>
+                </div>
+                <pre class="codeblock agentmail__text" data-agent-text>{{ w.text }}</pre>
+                <div class="form__foot">
+                  <form method="post" action="/agents">
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="id" value="{{ w.id }}">
+                    <button class="btn btn--primary" type="submit" data-agent-approve-send>{{ ui.icon("send") }}<span>{{ t.agents_send }}</span></button>
+                  </form>
+                  <form method="post" action="/agents" data-confirm="{{ t.agents_reject_confirm }}" data-confirm-yes="{{ t.agents_reject }}">
+                    <input type="hidden" name="action" value="reject">
+                    <input type="hidden" name="id" value="{{ w.id }}">
+                    <button class="btn btn--danger" type="submit" data-agent-reject>{{ ui.icon("close") }}<span>{{ t.agents_reject }}</span></button>
+                  </form>
+                </div>
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.agents_waiting_none, "", "", true) }}
+          {% endif %}
+
+          {% if recent %}
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.agents_recent }}</span></summary>
+            <div class="fold__body">
+              <div class="table table--stack" data-agents-recent>
+                {% for r in recent %}
+                <div class="table__row">
+                  <span class="table__cell table__cell--main truncate">{{ r.agent }} · {{ r.summary }}{% if r.why %} · {{ r.why }}{% endif %}</span>
+                  <span class="table__cell">{{ ui.badge(r.decision, "bad" if r.bad else "") }}</span>
+                  <span class="table__cell table__cell--meta nowrap">{{ r.when }}</span>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
+          </details>
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Agents ═════════════════════════════════════════════════════ #}
+        {% call section("agents", t.agents_list, t.agents_list_hint) %}
+          {% if agents %}
+          <div class="stack gap-2" data-agents>
+            {% for a in agents %}
+            <details class="fold{% if not a.live %} is-off{% endif %}" data-agent="{{ a.id }}">
+              <summary class="fold__head">
+                {{ ui.icon("chevron-right") }}<span class="truncate">{{ a.name }}</span>
+                {% if a.revoked %}{{ ui.badge(t.agents_revoked_mark) }}{% elif a.expired %}{{ ui.badge(t.agents_expired_mark, "warn") }}{% endif %}
+                <span class="fold__meta nowrap">{% if a.last %}{{ t.agents_last | replace("{when}", a.last) }}{% else %}{{ t.agents_never }}{% endif %}</span>
+              </summary>
+              <div class="fold__body stack gap-3">
+                <p class="card__hint" data-agent-summary>{{ a.summary }}</p>
+                <p class="card__hint">{% if a.oauth %}<span data-agent-oauth>{{ t.agents_oauth_from | replace("{host}", a.client) }}</span>{% else %}<span class="mono">{{ a.hint }}…</span>{% endif %} · {{ t.agents_created | replace("{date}", a.created) }}{% if a.expires %} · {{ t.agents_expires | replace("{date}", a.expires) }}{% endif %}</p>
+                {% if a.live %}
+                <form class="form" method="post" action="/agents" data-agent-rights>
+                  <input type="hidden" name="action" value="rights">
+                  <input type="hidden" name="id" value="{{ a.id }}">
+                  {{ rights.fields(a, boxes, t, mail_levels, plain_levels, outreach_levels, mailings_levels, direct) }}
+                  <div class="form__foot">
+                    <button class="btn btn--outline" type="submit">{{ t.settings_save }}</button>
+                  </div>
+                </form>
+                <form method="post" action="/agents" data-confirm="{{ t.agents_revoke_confirm }}" data-confirm-yes="{{ t.agents_revoke }}">
+                  <input type="hidden" name="action" value="revoke">
+                  <input type="hidden" name="id" value="{{ a.id }}">
+                  <button class="btn btn--danger btn--sm" type="submit" data-agent-revoke>{{ ui.icon("close") }}<span>{{ t.agents_revoke }}</span></button>
+                </form>
+                {% endif %}
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.agents_none, t.agents_none_hint, "spark") }}
+          {% endif %}
+        {% endcall %}
+
+        {# ══ New agent ════════════════════════════════════════════════ #}
+        {% call section("new", t.agents_new, t.agents_new_hint) %}
+          <form class="form" method="post" action="/agents" data-agent-new>
+            <input type="hidden" name="action" value="create">
+            {{ ui.field(t.agents_name, "name", "", "text", t.agents_name_sample, "", true) }}
+            {{ rights.fields({"mail": "read", "contacts": "none", "calendar": "none", "tasks": "none", "outreach": "none", "mailings": "none",
+                              "analytics": false, "delivery": false, "boxes": [], "approve": true, "daily": 50},
+                             boxes, t, mail_levels, plain_levels, outreach_levels, mailings_levels, direct) }}
+            <div class="field"><span class="field__label">{{ t.agents_expiry }}</span>{{ ui.pick("expires", expiry, "0") }}</div>
+            <div class="form__foot"><button class="btn btn--primary" type="submit">{{ ui.icon("key") }}<span>{{ t.agents_create }}</span></button></div>
+          </form>
+        {% endcall %}
+
+        {# ══ How to connect ═════════════════════════════════════════════
+           One address for everyone; the key decides what is allowed. A key that
+           was just created is already in the commands: it is shown only
+           once, and there is no reason to type it by hand. #}
+        {% call section("connect", t.agents_connect, t.agents_connect_hint) %}
+          {% set key = fresh if fresh else "mra_…" %}
+          {% if fresh %}
+          {{ ui.notice(t.agents_key_once, "warn", "key") }}
+          <div class="copyline" data-agent-fresh>
+            <code class="mono truncate" data-copy-source>{{ fresh }}</code>
+            <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+          </div>
+          {% endif %}
+          <div class="field">
+            <span class="field__label">{{ t.agents_connect_url }}</span>
+            <div class="copyline" data-mcp-url>
+              <code class="mono truncate" data-copy-source>{{ mcp_url }}</code>
+              <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+            </div>
+          </div>
+          <p class="section__hint">{{ t.agents_connect_code }}</p>
+          <pre class="codeblock" data-agent-code>claude mcp add --transport http mailrust {{ mcp_url }} \
+  --header "Authorization: Bearer {{ key }}"</pre>
+          <p class="section__hint">{{ t.agents_connect_cursor }}</p>
+          <pre class="codeblock">{
+  "mcpServers": {
+    "mailrust": {
+      "url": "{{ mcp_url }}",
+      "headers": { "Authorization": "Bearer {{ key }}" }
+    }
+  }
+}</pre>
+          <p class="section__hint">{{ t.agents_connect_other }}</p>
+          <p class="section__hint">{{ t.agents_connect_web }}</p>
+        {% endcall %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved %}{{ ui.toast(saved, t.toast_close) }}{% endif %}
+  {% if failed %}{{ ui.toast(failed, t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

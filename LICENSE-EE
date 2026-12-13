@@ -1,0 +1,42 @@
+mailrust Enterprise Edition License
+
+Copyright (C) 2026 Denis Kataev. All rights reserved.
+
+This license applies to the files in this repository that carry the header
+"SPDX-License-Identifier: LicenseRef-mailrust-EE" (together, "mailrust
+Business" or the "Software"). All other files are licensed under the GNU
+Affero General Public License version 3, see LICENSE.
+
+1. Production use. You may use the Software in production only if you hold a
+   valid mailrust license key, or a written agreement with the copyright
+   holder, covering the number of mailboxes you use. A license key is issued
+   at https://mailrust.com and verified by the software itself.
+
+2. Development and testing. Without a license key, you may copy, modify and
+   run the Software for development and testing, but not for any production
+   use, including serving your own or other people's mail.
+
+3. Restrictions. You may not:
+   a. remove, disable or circumvent the license key check, or any part of the
+      Software that enforces the terms of a license key;
+   b. sell, rent, sublicense or otherwise distribute the Software, or a
+      modified version of it, or offer it to third parties as a hosted or
+      managed service, except under a written agreement with the copyright
+      holder;
+   c. remove or change any license, copyright or other notice in the Software.
+
+4. Contributions. Changes you send to the Software are licensed to the
+   copyright holder under the terms of the mailrust Contributor License
+   Agreement (CLA.md).
+
+5. No warranty. The Software is provided "as is", without warranty of any
+   kind, express or implied, including but not limited to the warranties of
+   merchantability, fitness for a particular purpose and non-infringement. In
+   no event shall the copyright holder be liable for any claim, damages or
+   other liability arising from, out of or in connection with the Software or
+   its use.
+
+6. Termination. Any use of the Software in breach of this license ends your
+   rights under it immediately.
+
+Questions and commercial licenses: support@mailrust.com

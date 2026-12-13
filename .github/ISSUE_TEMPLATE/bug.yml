@@ -1,0 +1,25 @@
+name: Bug
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `mailrust version`.
+      placeholder: mailrust 0.10.0 (schema 69)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: The steps, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "From `journalctl -u mailrust`. Remove addresses and message contents first. Please describe the fix in words: code in issues is not used."
+      render: text

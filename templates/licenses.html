@@ -1,0 +1,134 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.licenses_title }} — {{ t.app_name }}{% endblock %}
+
+{% macro section(id, title, hint="") %}
+<section class="section" id="{{ id }}">
+  <header class="section__head">
+    <h2 class="section__title">{{ title }}</h2>
+    {% if hint %}<p class="section__hint">{{ hint }}</p>{% endif %}
+  </header>
+  <div class="section__body">
+    {{ caller() }}
+  </div>
+</section>
+{% endmacro %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Vendor licenses (mailrust.com).
+
+   At the top: how many are active and how many end soon: renewals are
+   money and must not be missed. Then issuing a new one and everything issued, newest
+   first: copy the key, send it again, renew for a year.
+   ═══════════════════════════════════════════════════════════════════ #}
+<div class="app" data-app>
+  <div class="scrim" data-scrim aria-hidden="true"></div>
+  {% include "rail.html" %}
+
+  <main class="main">
+    <header class="topbar">
+      {{ ui.icon_button("menu", t.section_folders, "", "topbar__nav", "left", "button", "", "", "data-nav") }}
+      <div class="topbar__title">
+        <h1 class="topbar__name">{{ t.licenses_title }}</h1>
+        <span class="topbar__meta">{{ rows | length }}</span>
+      </div>
+    </header>
+
+    <div class="page page--split" data-spy>
+      <nav class="toc" aria-label="{{ t.licenses_title }}">
+        <a class="toc__item" href="#issue">{{ t.licenses_issue }}</a>
+        <a class="toc__item" href="#issued">{{ t.licenses_issued_title }}</a>
+      </nav>
+
+      <div class="page__body page__body--form">
+        {# ══ Issue ═════════════════════════════════════════════════════ #}
+        {% call section("issue", t.licenses_issue, t.licenses_issue_hint) %}
+          <form class="form" method="post" action="/licenses" data-licenses-issue>
+            <input type="hidden" name="action" value="issue">
+            <div class="form__row">
+              {{ ui.field(t.licenses_name, "name", "", "text", "Acme Inc", t.licenses_name_hint, true) }}
+              {{ ui.field(t.licenses_email, "email", "", "email", "ops@acme.com", t.licenses_email_hint) }}
+            </div>
+            <div class="form__row">
+              <div class="field"><span class="field__label">{{ t.license_boxes }}</span>
+                {{ ui.pick("boxes", [{"value": "10", "label": "10"}, {"value": "50", "label": "50"}, {"value": "0", "label": t.license_unlimited}], "10") }}
+              </div>
+              <div class="field"><span class="field__label">{{ t.licenses_term }}</span>
+                {{ ui.pick("days", [{"value": "14", "label": t.licenses_term_trial}, {"value": "365", "label": t.licenses_term_year}, {"value": "730", "label": t.licenses_term_two}], "365") }}
+              </div>
+            </div>
+            {{ ui.field(t.licenses_note, "note", "", "text", t.licenses_note_sample) }}
+            {{ ui.switch("send", "1", t.licenses_send_mail, true) }}
+            <p class="card__hint">{% if sender %}{{ t.licenses_from | replace("{email}", sender) }}{% else %}{{ t.licenses_no_sender }}{% endif %}</p>
+            <div class="form__foot">
+              <button class="btn btn--primary" type="submit">{{ ui.icon("key") }}<span>{{ t.licenses_issue_button }}</span></button>
+            </div>
+          </form>
+        {% endcall %}
+
+        {# ══ Issued ═══════════════════════════════════════════════════ #}
+        {% call section("issued", t.licenses_issued_title, t.licenses_issued_hint) %}
+          {% if rows %}
+          <div class="funnel funnel--plain" data-licenses-numbers>
+            {{ ui.stat(active, t.licenses_stat_active) }}
+            {{ ui.stat(ending, t.licenses_stat_ending, "warn" if ending else "") }}
+            {{ ui.stat(ended, t.licenses_stat_ended) }}
+          </div>
+          <div class="stack gap-2" data-licenses>
+            {% for r in rows %}
+            <details class="fold{% if r.status == 'ended' %} is-off{% endif %}" data-license="{{ r.id }}"{% if r.fresh %} open{% endif %}>
+              <summary class="fold__head">
+                {{ ui.icon("chevron-right") }}<span class="truncate">{{ r.name }}</span>
+                {{ ui.badge(r.status_word, "ok" if r.status == "active" else ("warn" if r.status == "ending" else "")) }}
+                <span class="fold__meta nowrap">{{ t.license_until }} {{ r.until }}</span>
+              </summary>
+              <div class="fold__body stack gap-3">
+                <div class="table table--facts">
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.license_number }}</span><span class="table__cell table__cell--meta mono">{{ r.id }}</span></div>
+                  {% if r.email %}<div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_email }}</span><span class="table__cell table__cell--meta">{{ r.email }}</span></div>{% endif %}
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.license_boxes }}</span><span class="table__cell table__cell--meta">{{ r.boxes }}</span></div>
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_period }}</span><span class="table__cell table__cell--meta">{{ r.starts }} – {{ r.until }}</span></div>
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_created }}</span><span class="table__cell table__cell--meta">{{ r.created }}</span></div>
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_how }}</span><span class="table__cell table__cell--meta">{{ r.source }}{% if r.renews %} · {{ t.licenses_renews | replace("{id}", r.renews) }}{% endif %}</span></div>
+                  <div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_sent_title }}</span><span class="table__cell table__cell--meta">{{ r.sent if r.sent else t.licenses_not_sent }}</span></div>
+                  {% if r.note %}<div class="table__row"><span class="table__cell table__cell--main">{{ t.licenses_note }}</span><span class="table__cell table__cell--meta">{{ r.note }}</span></div>{% endif %}
+                </div>
+                <div class="copyline" data-license-key>
+                  <code class="mono truncate" data-copy-source>{{ r.key }}</code>
+                  <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+                </div>
+                <div class="form__foot">
+                  {% if r.email %}
+                  <form method="post" action="/licenses">
+                    <input type="hidden" name="action" value="send">
+                    <input type="hidden" name="id" value="{{ r.id }}">
+                    <button class="btn btn--outline btn--sm" type="submit" data-license-send>{{ ui.icon("send") }}<span>{{ t.licenses_send_again }}</span></button>
+                  </form>
+                  {% endif %}
+                  <form method="post" action="/licenses" data-confirm="{{ t.licenses_renew_confirm | replace('{name}', r.name) }}" data-confirm-yes="{{ t.licenses_renew }}">
+                    <input type="hidden" name="action" value="renew">
+                    <input type="hidden" name="id" value="{{ r.id }}">
+                    {% if r.email %}<input type="hidden" name="send" value="1">{% endif %}
+                    <button class="btn btn--outline btn--sm" type="submit" data-license-renew>{{ ui.icon("repeat") }}<span>{{ t.licenses_renew }}</span></button>
+                  </form>
+                </div>
+              </div>
+            </details>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.licenses_none, t.licenses_none_hint, "key") }}
+          {% endif %}
+        {% endcall %}
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block toasts %}
+  {% if saved and t[saved] %}{{ ui.toast(t[saved], t.toast_close) }}{% endif %}
+  {% if failed and t[failed] %}{{ ui.toast(t[failed], t.toast_close, "alert", "bad", 0) }}{% endif %}
+{% endblock %}

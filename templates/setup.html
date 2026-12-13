@@ -1,0 +1,49 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.setup_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   First run.
+
+   The installation has no people yet: here the first administrator is created
+   and the address under which the installation is seen from outside is named.
+   The page opens only with the first-run token: the link carrying it is
+   printed by the installer and the server log. If the token came in the link, there is
+   no field for it; if not, it is asked for.
+   ═══════════════════════════════════════════════════════════════════ #}
+<main class="gate">
+  <section class="gate__pitch">
+    <canvas class="gate__flow" data-flow aria-hidden="true"></canvas>
+    {{ ui.brand(t.app_name, "/") }}
+    <div class="gate__words">
+      <h1 class="gate__title">{{ t.setup_pitch | replace("\n", "<br>") | safe }}</h1>
+      <p class="gate__caption">{{ t.setup_caption | replace("\n", "<br>") | safe }}</p>
+    </div>
+  </section>
+
+  <section class="gate__panel">
+    <div class="gate__box">
+      <h2 class="gate__head">{{ t.setup_title }}</h2>
+
+      {% if error %}{{ ui.notice(error, "bad", "alert") }}{% endif %}
+
+      <form class="stack gap-4" method="post" action="/setup" autocomplete="off" data-setup>
+        {% if token %}
+        <input type="hidden" name="token" value="{{ token }}">
+        {% else %}
+        {{ ui.field(t.setup_token, "token", "", "text", "", t.setup_token_hint, true, false, "off", true, "gate__input mono", 'data-setup-token') }}
+        {% endif %}
+        {{ ui.field(t.setup_login, "login", login, "text", "", "", true, false, "username", token != "", "gate__input") }}
+        {{ ui.field(t.login_field_password, "password", "", "password", "", t.setup_password_hint, true, false, "new-password", false, "gate__input", 'minlength="' ~ min_password ~ '"') }}
+        {{ ui.field(t.setup_password_again, "password2", "", "password", "", "", true, false, "new-password", false, "gate__input", 'minlength="' ~ min_password ~ '"') }}
+        {{ ui.field(t.setup_public_url, "public_url", public_url, "url", "https://mail.example.com", t.setup_public_url_hint, true, false, "url", false, "gate__input", 'data-setup-url') }}
+        <button class="btn btn--primary btn--lg btn--block" type="submit">{{ t.setup_submit }}</button>
+      </form>
+    </div>
+
+    <div class="gate__foot">{{ ui.locale_switch(locales, locale, "&token=" ~ token if token else "") }}</div>
+  </section>
+</main>
+{% endblock %}

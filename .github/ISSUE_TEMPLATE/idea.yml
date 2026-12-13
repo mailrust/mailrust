@@ -1,0 +1,16 @@
+name: Idea
+description: Something mailrust should do.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: In words. Code in issues is not used; the team writes every change itself.

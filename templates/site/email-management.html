@@ -1,0 +1,79 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ Email management software: the shared inbox for a team ═════════════════
+   The search is "email management software" (seo/semantic-core.md). Every line is
+   in the product today and in the docs (mail/inbox, mail/shared, mail/rules,
+   admin/audit). No claims about other tools on this page. #}
+{{ p.pagehead("mg", "007", "Email management", w.mg_kicker, w.mg_title, w.mg_lead, w) }}
+
+<section class="frame section" aria-labelledby="inbox-title">
+  {{ p.crosses() }}
+  <div class="wrap split">
+    <div>
+      {{ p.head("01", w.mg_inbox_kicker, w.mg_inbox_title, "inbox") }}
+      <p class="lead">{{ w.mg_inbox_lead }}</p>
+      <div class="facts facts--gap">
+        {% for row in w.mg_inbox_facts %}
+        <div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="device">
+      {{ p.device_bar(w.hero_address) }}
+      {{ p.shot("mail", w.mg_shot_alt, true) }}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="team-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("02", w.mg_team_kicker, w.mg_team_title, "team") }}
+    <div class="grid grid--3">
+      {% for item in w.mg_team %}
+      <article class="cell cell--fact">
+        <span class="cell__n">0{{ loop.index }}</span>
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[1] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="sort-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("03", w.mg_sort_kicker, w.mg_sort_title, "sort") }}
+    <p class="lead">{{ w.mg_sort_lead }}</p>
+    <div class="grid grid--3">
+      {% for item in w.mg_sort %}
+      <article class="cell cell--fact">
+        <h3 class="cell__title">{{ item[0] }}</h3>
+        <p class="cell__text">{{ item[1] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="choose-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>
+      {{ p.head("04", w.mg_choose_kicker, w.mg_choose_title, "choose") }}
+      <p class="lead">{{ w.mg_choose_lead }}</p>
+    </div>
+    <div class="facts facts--big">
+      {% for row in w.mg_choose %}
+      <div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{{ p.closing(w.mg_cta_kicker, w.mg_cta_title, w, lead=w.mg_cta_lead) }}
+{% endblock %}

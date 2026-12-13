@@ -1,0 +1,12 @@
+-- A thread is stitched together in any order of arrival.
+--
+-- Previously an email looked only for those it replies to itself. A reply that
+-- arrived before its email (ours lies in Sent, and Sent is synced after
+-- the inbox) stayed a separate thread forever; the same when the first email
+-- of a thread was moved by another program: a new row appeared in the index
+-- and the replies came apart from it.
+--
+-- Now an email looks both for those that reply to it and for those that reply to the
+-- same email it does. They are found by `in_reply_to` on every new
+-- email, hence the index.
+CREATE INDEX idx_messages_reply ON messages (in_reply_to) WHERE in_reply_to IS NOT NULL;

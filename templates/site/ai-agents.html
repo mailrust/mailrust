@@ -1,0 +1,78 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "site/base.html" %}
+{% import "site/parts.html" as p %}
+
+{% block main %}
+{# ═══ AI agents: the mail MCP server ════════════════════════════════════
+   How to connect, which rights, which tools, why it is safe.
+   Everything said here exists in the product today. #}
+{{ p.pagehead("ag", "002", "AI agents", w.ag_kicker, w.ag_title, w.ag_lead, w) }}
+
+<section class="frame section" aria-labelledby="steps-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("01", w.ag_steps_kicker, w.ag_steps_title, "steps") }}
+    <div class="grid grid--3">
+      {% for step in w.ag_steps %}
+      <article class="cell">
+        <span class="cell__n">0{{ loop.index }}</span>
+        <h3 class="cell__title">{{ step[0] }}</h3>
+        <p class="cell__text">{{ step[1] }}</p>
+        {% if step[2] %}<code class="snippet">{{ step[2] }}</code>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="rights-title">
+  {{ p.crosses() }}
+  <div class="wrap split split--top">
+    <div>
+      {{ p.head("02", w.ag_rights_kicker, w.ag_rights_title, "rights") }}
+      <p class="lead">{{ w.ag_rights_lead }}</p>
+    </div>
+    <div class="facts">
+      {% for row in w.ag_rights %}
+      <div class="facts__row"><span class="facts__name">{{ row[0] }}</span><span class="facts__value">{{ row[1] }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="tools-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("03", w.ag_tools_kicker, w.ag_tools_title, "tools") }}
+    <div class="grid grid--4 tools">
+      {% for area in w.ag_tools %}
+      <article class="cell">
+        <h3 class="cell__title">{{ area[0] }}</h3>
+        <ul class="tools__list">{% for tool in area[1] %}<li>{{ tool }}</li>{% endfor %}</ul>
+      </article>
+      {% endfor %}
+      <article class="cell cell--note">
+        <h3 class="cell__title">{{ w.ag_tools_note[0] }}</h3>
+        <p class="cell__text">{{ w.ag_tools_note[1] }}</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="frame section" aria-labelledby="safe-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    {{ p.head("04", w.ag_safe_kicker, w.ag_safe_title, "safe") }}
+    <div class="grid grid--3">
+      {% for fact in w.ag_safe %}
+      <article class="cell cell--fact">
+        <h3 class="cell__title">{{ fact[0] }}</h3>
+        <p class="cell__text">{{ fact[1] }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{{ p.closing(w.final_kicker, w.cta_title, w, lead=w.cta_lead) }}
+{% endblock %}

@@ -1,0 +1,39 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% import "components.html" as ui %}
+
+{# Agent rights: one form for the whole product: a new agent and editing on the
+   Agents screen, consent for a program that signs in by itself (OAuth).
+   Levels by area, mailboxes, approval, an email limit. `a` holds the current
+   rights; a new agent gets the defaults (read mail only). #}
+{% macro fields(a, boxes, t, mail_levels, plain_levels, outreach_levels, mailings_levels, direct) %}
+<div class="form__row">
+  <div class="field"><span class="field__label">{{ t.agents_area_mail }}</span>{{ ui.pick("mail", mail_levels, a.mail) }}</div>
+  <div class="field"><span class="field__label">{{ t.agents_area_outreach }}</span>{{ ui.pick("outreach", outreach_levels, a.outreach) }}</div>
+</div>
+<div class="form__row">
+  <div class="field"><span class="field__label">{{ t.agents_area_mailings }}</span>{{ ui.pick("mailings", mailings_levels, a.mailings) }}</div>
+  <div class="field"><span class="field__label">{{ t.agents_area_contacts }}</span>{{ ui.pick("contacts", plain_levels, a.contacts) }}</div>
+</div>
+<div class="form__row">
+  <div class="field"><span class="field__label">{{ t.agents_area_calendar }}</span>{{ ui.pick("calendar", plain_levels, a.calendar) }}</div>
+  <div class="field"><span class="field__label">{{ t.agents_area_tasks }}</span>{{ ui.pick("tasks", plain_levels, a.tasks) }}</div>
+</div>
+<div class="stack gap-2">
+  {{ ui.check("analytics", "1", t.agents_analytics, a.analytics) }}
+  {{ ui.check("delivery", "1", t.agents_delivery, a.delivery) }}
+</div>
+{% if boxes | length > 1 %}
+<div class="field" data-agent-boxes>
+  <span class="field__label">{{ t.agents_boxes }}</span>
+  <div class="stack gap-2">
+    {% for b in boxes %}{{ ui.check("box", b.id, b.email, b.id in a.boxes) }}{% endfor %}
+  </div>
+  <span class="field__hint">{{ t.agents_boxes_hint }}</span>
+</div>
+{% endif %}
+<div class="field" data-agent-approve>
+  {{ ui.check("approve", "1", t.agents_approve, a.approve) }}
+  <span class="field__hint">{{ t.agents_approve_hint if direct else t.agents_approve_forced }}</span>
+</div>
+{{ ui.field(t.agents_daily, "daily", a.daily, "number", "", t.agents_daily_hint, false, true, "off", false, "", 'min="1" max="5000"') }}
+{% endmacro %}

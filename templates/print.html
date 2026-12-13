@@ -1,0 +1,50 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+<!DOCTYPE html>
+{# ═══════════════════════════════════════════════════════════════════
+   The print page.
+
+   Separate and bare. Printing the whole interface makes no sense: panels and
+   buttons are meaningless on paper, and hiding them with print styles on top of
+   the working screen means keeping a second layout in the same file.
+
+   The light theme is forced: a dark background on paper is an empty
+   cartridge. The print dialog is opened by the shared script via `data-print`.
+   ═══════════════════════════════════════════════════════════════════ #}
+<html lang="{{ locale }}" data-theme="light" data-density="cozy">
+<head>
+  <meta charset="utf-8">
+  <title>{{ open.subject }}</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/assets/app.css?v={{ asset_version }}">
+  <script src="/assets/app.js?v={{ asset_version }}" defer></script>
+</head>
+<body class="paper" data-print>
+  <article class="sheet">
+    <h1 class="sheet__subject">{{ open.subject }}</h1>
+
+    <dl class="facts sheet__head">
+      <dt>{{ t.compose_from }}</dt>
+      <dd>{{ open.sender }} &lt;{{ open.from_addr }}&gt;</dd>
+      <dt>{{ t.letter_to }}</dt>
+      <dd>{{ open.to_line }}</dd>
+      {% if open.cc_line %}<dt>{{ t.compose_cc }}</dt><dd>{{ open.cc_line }}</dd>{% endif %}
+      {% if open.bcc_line %}<dt>{{ t.compose_bcc }}</dt><dd>{{ open.bcc_line }}</dd>{% endif %}
+      <dt>{{ t.compose_date }}</dt>
+      <dd>{{ open.when_full }}</dd>
+      {% if open.attachments %}
+      <dt>{{ t.letter_files }}</dt>
+      <dd>{% for file in open.attachments %}{{ file.name }} ({{ file.size }}){% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% endif %}
+    </dl>
+
+    {# A designed email prints in its own layout, in the same sandboxed frame
+       as on screen; a plain one in our font. #}
+    {% if open.frame %}
+    <iframe class="letter__frame" data-letter-frame title="{{ open.subject }}"
+            sandbox="allow-same-origin" referrerpolicy="no-referrer" srcdoc="{{ open.frame }}"></iframe>
+    {% else %}
+    <div class="sheet__body prose">{{ open.html | safe }}</div>
+    {% endif %}
+  </article>
+</body>
+</html>

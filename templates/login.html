@@ -1,0 +1,80 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% block title %}{{ t.login_submit }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Sign-in.
+
+   On the left what this place is, on the right the form. The lines in the background are drawn
+   by the shared script: there are many, styles cannot build that, and one canvas
+   holds them all in one frame. Whoever turned off animations in the system sees them
+   still.
+   ═══════════════════════════════════════════════════════════════════ #}
+<main class="gate">
+  <section class="gate__pitch">
+    <canvas class="gate__flow" data-flow aria-hidden="true"></canvas>
+    {{ ui.brand(t.app_name, "/") }}
+    <div class="gate__words">
+      <h1 class="gate__title">{{ t.login_title | replace("\n", "<br>") | safe }}</h1>
+      <p class="gate__caption">{{ t.login_caption | replace("\n", "<br>") | safe }}</p>
+    </div>
+  </section>
+
+  <section class="gate__panel">
+    <div class="gate__box">
+      <h2 class="gate__head">{{ t.login_submit }}</h2>
+
+      {% if error %}{{ ui.notice(error, "bad", "alert") }}{% endif %}
+
+      {% if step == "code" %}
+      {# Second step: the password already matched. Login and password are not
+         repeated here: there is no reason to type them twice, and even less reason for
+         a password to sit in a hidden field. #}
+      <form class="stack gap-4" method="post" action="/login/code" autocomplete="off">
+        <label class="field">
+          <span class="field__label">{{ t.totp_code }}</span>
+          <input class="input input--code gate__code" type="text" name="code" inputmode="numeric"
+                 autocomplete="one-time-code" pattern="[0-9A-Za-z\- ]*" maxlength="9" required autofocus>
+          <span class="field__hint">{{ t.totp_hint }}</span>
+        </label>
+        <button class="btn btn--primary btn--lg btn--block" type="submit">{{ t.login_submit }}</button>
+      </form>
+      {% elif demo %}
+      {# Demo: nobody has a password: everyone signs in with one button as the shared
+         demo person (see src/demo.rs). #}
+      <form class="stack gap-4" method="post" action="/demo/enter" data-demo-enter>
+        <p class="field__hint">{{ t.demo_enter_hint }}</p>
+        <button class="btn btn--primary btn--lg btn--block" type="submit">{{ t.demo_enter }}</button>
+      </form>
+      {% else %}
+      <form class="stack gap-4" method="post" action="/login" autocomplete="on">
+        {{ ui.field(t.login_field_user, "login", "", "text", "", "", true, false, "username", true, "gate__input") }}
+        {{ ui.field(t.login_field_password, "password", "", "password", "", "", true, false, "current-password", false, "gate__input") }}
+        <button class="btn btn--primary btn--lg btn--block" type="submit">{{ t.login_submit }}</button>
+      </form>
+      {# Passkey sign-in, without a name or password: the key itself names
+         the person. The script shows the button: without it, and without browser
+         support, it would do nothing. #}
+      <form method="post" action="/login/passkey" data-passkey-login hidden>
+        <input type="hidden" name="token">
+        <input type="hidden" name="cred">
+        <input type="hidden" name="client">
+        <input type="hidden" name="device">
+        <input type="hidden" name="signature">
+        <input type="hidden" name="handle">
+        <button class="btn btn--outline btn--lg btn--block" type="submit">{{ ui.icon("key") }}<span>{{ t.passkey_login }}</span></button>
+      </form>
+      {# Single sign-on: the organisation's identity service checks the
+         person. A plain link: works without the script too. #}
+      {% if sso %}
+      <a class="btn btn--outline btn--lg btn--block" href="/login/sso" data-sso-login>{{ ui.icon("globe") }}<span>{{ t.sso_login | replace("{name}", sso) }}</span></a>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="gate__foot">{{ ui.locale_switch(locales, locale) }}</div>
+  </section>
+</main>
+{% endblock %}

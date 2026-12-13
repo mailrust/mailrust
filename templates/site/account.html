@@ -1,0 +1,68 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "site/base.html" %}
+
+{% block main %}
+{# ═══ Customer account: "My licenses" ════════════════════════════════
+   No password sign-in: the purchase address gets an email with a link valid for a day.
+   Inside: their licenses with terms and keys. See `src/api/account.rs`. #}
+<section class="pagehead" aria-labelledby="ac-title">
+  <div class="wrap">
+    <p class="eyebrow">{{ w.account_kicker }}</p>
+    <h1 class="pagehead__title" id="ac-title">{% for line in w.account_title %}<span class="title__line">{{ line }}</span>{% endfor %}</h1>
+    {% if said and w["account_said_" ~ said] %}<p class="said" role="status" data-account-said="{{ said }}">{{ w["account_said_" ~ said] }}</p>{% endif %}
+    {% if email %}
+    <div class="signed" data-account="{{ email }}">
+      <span>{{ w.account_signed | replace("{email}", email) }}</span>
+      <a class="btn btn--ghost" href="/account/billing">{{ w.account_billing }}</a>
+      <form method="post" action="/account/out"><button class="btn btn--ghost" type="submit">{{ w.account_out }}</button></form>
+    </div>
+    {% else %}
+    <p class="lead">{{ w.account_lead }}</p>
+    <form class="ask" method="post" action="/account" data-account-ask>
+      <label class="sr" for="ac-email">{{ w.account_email }}</label>
+      <input class="ask__input" id="ac-email" type="email" name="email" required autocomplete="email" placeholder="{{ w.account_email_ph }}">
+      <button class="btn btn--primary btn--lg" type="submit">{{ w.account_ask }}</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+{% if email %}
+<section class="section" aria-labelledby="ac-list">
+  <div class="wrap">
+    <h2 class="sr" id="ac-list">{{ w.account_kicker }}</h2>
+    {% for l in licenses %}
+    <article class="licence" data-licence="{{ l.id }}">
+      <div class="licence__head">
+        <h3 class="spec__title">{{ l.name }}</h3>
+        <span class="tag">{{ w["account_status_" ~ l.status] }}</span>
+      </div>
+      <div class="facts licence__facts">
+        <div class="facts__row"><span class="facts__name">{{ w.account_number }}</span><span class="facts__value mono">{{ l.id }}</span></div>
+        <div class="facts__row"><span class="facts__name">{{ w.account_boxes }}</span><span class="facts__value">{{ w.account_unlimited if l.boxes == 0 else l.boxes }}</span></div>
+        <div class="facts__row"><span class="facts__name">{{ w.account_period }}</span><span class="facts__value">{{ l.starts }} – {{ l.until }}</span></div>
+      </div>
+      <div class="cmd cmd--wrap cmd--key">
+        <code class="cmd__text" data-copy-text>{{ l.key }}</code>
+        <button class="cmd__copy" type="button" data-copy data-copied="{{ w.copied_label }}" aria-label="{{ w.copy_label }}">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="4.25" y="4.25" width="8.5" height="8.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9.75 1.25h-8.5v8.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <span>{{ w.copy_label }}</span>
+        </button>
+      </div>
+      <div class="licence__acts">
+        <form method="post" action="/account/send">
+          <input type="hidden" name="id" value="{{ l.id }}">
+          <button class="btn btn--outline" type="submit" data-licence-send>{{ w.account_resend }}</button>
+        </form>
+        <a class="btn btn--ghost" href="/docs/admin/license">{{ w.account_install }}</a>
+        <a class="btn btn--ghost" href="{{ w.account_renew_mail }}%20{{ l.id }}">{{ w.account_renew }}</a>
+      </div>
+    </article>
+    {% else %}
+    <p class="lead">{{ w.account_none }}</p>
+    {% endfor %}
+    <p class="note">{{ w.account_help }}</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,308 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══════════════════════════════════════════════════════════════════
+   An email in the conversation feed.
+
+   A conversation is read whole, as in Gmail: the emails go in a row, the old ones
+   on top. An email is either collapsed into a line ("who, the start, when") or
+   expanded in full; a click on the header switches between the two. A collapsed
+   email is not fetched from the server at all: the page asks for its card
+   only when it is expanded (`partial=card`).
+
+   The panel's email (`item.current`) is the one the buttons above
+   the feed and the reply buttons below it refer to; only it has a summary, an answer to
+   an invitation and a read receipt request. The rest are for reading.
+
+   This same piece also draws a single card that came on request.
+   ═══════════════════════════════════════════════════════════════════ #}
+{% import "components.html" as ui %}
+{% set mail = item.mail %}
+
+{# The middle of a long conversation lies under a stack: there must not be
+   twenty lines of travel to the latest email. #}
+{% if item.stack %}
+<li class="talk__stack" data-talk-stack>
+  <button class="talk__more" type="button" data-talk-unstack>
+    {{ ui.icon("more") }}<span>{{ t.talk_more }} {{ item.stack }}</span>
+  </button>
+</li>
+{% endif %}
+
+<li class="talk__item{% if mail %} is-open{% endif %}{% if item.current %} is-current{% endif %}{% if item.unread %} is-unread{% endif %}"
+    data-talk-item="{{ item.id }}"
+    {%- if item.tucked %} hidden data-talk-tucked{% endif %}
+    {%- if mail and mail.fresh %} data-fresh{% endif %}>
+
+  {# A collapsed email as a line. It also stays on an expanded one: it is used
+     to collapse the email back. #}
+  <button class="talk__row" type="button" data-talk-open aria-expanded="{{ 'true' if mail else 'false' }}"
+          aria-label="{{ t.talk_unfold }}: {{ item.sender }}">
+    {{ ui.avatar(item.initial, item.tone, "", "sm") }}
+    <span class="talk__who truncate">{{ item.sender }}</span>
+    <span class="talk__text truncate">{{ item.preview }}</span>
+    <time class="talk__when">{{ item.when }}</time>
+  </button>
+
+  {% if mail %}
+  <div class="talk__body">
+    {# The sender in one line. The address is printed only when it
+       adds something to the name: for a mail robot they are the same.
+       A click on it collapses the email, if it is not the only one in the feed. #}
+    <div class="letter__from"{% if not alone %} data-talk-fold{% endif %}>
+      {{ ui.avatar(mail.sender_initial, mail.avatar_tone, ("/logo/" ~ mail.logo_domain) if mail.logo_domain else "", "lg") }}
+      <div class="letter__who">
+        <div class="letter__names">
+          <span class="letter__sender">{{ mail.sender }}</span>
+          {% if mail.from_addr != mail.sender %}<span class="letter__addr">{{ mail.from_addr }}</span>{% endif %}
+          {% if mail.verified %}
+          <span class="letter__seal" data-tip="{{ t.letter_verified }}">{{ ui.icon("shield", "icon--sm") }}</span>
+          {% endif %}
+          {% if mail.place %}{{ ui.badge(t["place_" ~ mail.place], "") }}{% endif %}
+        </div>
+        <div class="letter__to truncate">{{ t.letter_to_short }} {{ mail.to_line }}</div>
+      </div>
+      <time class="letter__time">{{ mail.when_full }}</time>
+      {# An email from the middle of a conversation has its own two buttons: reply
+         to exactly this one, and open it separately to remove or
+         forward it. #}
+      {% if not item.current %}
+      <span class="talk__acts">
+        {{ ui.icon_link("/mail?compose=reply&id=" ~ mail.id, "reply", t.reply, "btn--sm", "left", 'data-row-link') }}
+        {{ ui.icon_link(here_open ~ "id=" ~ mail.id, "expand", t.talk_alone, "btn--sm", "left", 'data-row-link') }}
+      </span>
+      {% endif %}
+    </div>
+
+    {# The assistant at an email works by buttons: each of them is a request to someone else's
+       service, and it does not go there by itself. Summarise the email, summarise
+       the whole conversation, translate, suggest a reply. #}
+    {% if item.current and assist_on %}
+    <div class="letter__assist cluster gap-2">
+      {% if not mail.brief %}
+      <button class="btn btn--sm btn--outline" type="button" data-assist-brief="{{ mail.id }}"
+              data-busy="{{ t.assist_reading }}">{{ ui.icon("spark") }}<span>{{ t.assist_brief_go }}</span></button>
+      {% endif %}
+      {% if not alone %}
+      <button class="btn btn--sm btn--outline" type="button" data-assist-box="thread" data-assist-id="{{ mail.id }}"
+              data-busy="{{ t.assist_reading_thread }}">{{ ui.icon("list") }}<span>{{ t.assist_thread_go }}</span></button>
+      {% endif %}
+      <button class="btn btn--sm btn--outline" type="button" data-assist-box="translate" data-assist-id="{{ mail.id }}"
+              data-busy="{{ t.assist_translating }}">{{ ui.icon("globe") }}<span>{{ t.assist_translate_go }}</span></button>
+      {# Replying makes sense to a person: a newsletter and a robot have nobody to read it. #}
+      {% if mail.can_block and mail.kind == "people" %}
+      <button class="btn btn--sm btn--outline" type="button" data-assist-box="replies" data-assist-id="{{ mail.id }}"
+              data-busy="{{ t.assist_thinking }}">{{ ui.icon("reply") }}<span>{{ t.assist_replies_go }}</span></button>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {# The email's passport is under a disclosure. Only what needs attention
+       stays in view: a failed check and a foreign return address are
+       shown as warnings below. Gmail hides those too, although
+       a forgery is recognised exactly by these signs. #}
+    <details class="fold">
+      <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.letter_details }}</span></summary>
+      <dl class="facts fold__body">
+        <dt>{{ t.compose_from }}</dt><dd>{{ mail.sender }} &lt;{{ mail.from_addr }}&gt;</dd>
+        <dt>{{ t.letter_to }}</dt><dd>{{ mail.to_line }}</dd>
+        {% if mail.cc_line %}<dt>{{ t.compose_cc }}</dt><dd>{{ mail.cc_line }}</dd>{% endif %}
+        {% if mail.bcc_line %}<dt>{{ t.compose_bcc }}</dt><dd>{{ mail.bcc_line }}</dd>{% endif %}
+        {% if mail.reply_to_addr %}<dt>{{ t.letter_reply_to }}</dt><dd>{{ mail.reply_to_addr }}</dd>{% endif %}
+        <dt>{{ t.letter_box }}</dt>
+        <dd class="cluster gap-2 tone-{{ mail.tone }}"><span class="dot" aria-hidden="true"></span>{{ mail.account_label }}</dd>
+        <dt>{{ t.compose_date }}</dt><dd>{{ mail.when_full }}</dd>
+        <dt>{{ t.letter_size }}</dt><dd>{{ mail.size }}</dd>
+        {% if mail.spf or mail.dkim or mail.dmarc %}
+        <dt>{{ t.letter_checks }}</dt>
+        <dd class="cluster gap-2">
+          {{ ui.auth_badge("SPF", mail.spf, t) }}
+          {{ ui.auth_badge("DKIM", mail.dkim, t) }}
+          {{ ui.auth_badge("DMARC", mail.dmarc, t) }}
+        </dd>
+        {% endif %}
+      </dl>
+    </details>
+
+    {# The assistant's summary of the email: what is wanted and by when. Once made,
+       it is shown at once. #}
+    {% if item.current and assist_on %}
+    <section class="brief"{% if not mail.brief %} hidden{% endif %} data-brief>
+      <header class="brief__head">
+        {{ ui.icon("spark", "icon--sm") }}<span class="caps">{{ t.assist_brief }}</span>
+      </header>
+      <p class="brief__text" data-brief-text>{{ mail.brief }}</p>
+    </section>
+
+    {# The assistant's other answers go here too, each in its own block, and
+       each can be closed: it is a note on the email, not part of it. #}
+    {% for box in [["thread", t.assist_thread, "list"], ["translate", t.assist_translation, "globe"], ["replies", t.assist_replies, "reply"]] %}
+    <section class="brief" hidden data-assist-out="{{ box[0] }}">
+      <header class="brief__head">
+        {{ ui.icon(box[2], "icon--sm") }}<span class="caps">{{ box[1] }}</span>
+        <button class="btn btn--icon btn--sm brief__close" type="button" data-assist-close
+                aria-label="{{ t.toast_close }}">{{ ui.icon("close") }}</button>
+      </header>
+      <p class="brief__text" data-assist-text></p>
+      {% if box[0] == "replies" %}<div class="brief__picks" data-assist-picks data-reply-href="/mail?compose=reply&id={{ mail.id }}"></div>{% endif %}
+    </section>
+    {% endfor %}
+    {% endif %}
+
+    <div class="letter__notes">
+      {% if mail.suspicious %}{{ ui.notice(t.letter_unverified, "bad", "alert") }}{% endif %}
+      {% if mail.reply_to_mismatch %}{{ ui.notice(t.reply_to_differs ~ ": " ~ mail.reply_to_addr, "warn", "alert") }}{% endif %}
+
+      {# A block is visible on the email itself and is lifted right here: a person
+         who found a needed email in spam should not have to go looking for the rule. #}
+      {% if item.current and mail.blocked %}
+      <p class="notice" role="status">
+        {{ ui.icon("spam") }}
+        <span class="notice__text">{{ t.letter_blocked }}</span>
+        <button class="btn btn--sm btn--outline" type="submit" form="letter-tools"
+                formaction="/message/{{ mail.id }}/unblock">{{ t.letter_unblock }}</button>
+      </p>
+      {% endif %}
+
+      {# The encryption state is above the email body: having read the text, the person
+         should already know whether it arrived sealed. #}
+      {% if mail.encryption %}{{ ui.notice(mail.encryption, "", "lock") }}{% endif %}
+
+      {% if mail.blocked_images %}
+      <p class="notice" role="status">
+        {{ ui.icon("image") }}
+        <span class="notice__text">{{ t.images_blocked }} — {{ mail.blocked_images }}</span>
+        <a class="btn btn--sm btn--outline" href="{{ here_open }}id={{ mail.id }}&images=1{% if mail.plain %}&plain=1{% endif %}" data-row-link>{{ t.images_show }}</a>
+      </p>
+      {% endif %}
+
+      {% if item.current and mail.receipt_to %}
+      {# The sender asks to be told the email was read. The person decides: a silent
+         auto-reply would say about them what they did not say. #}
+      <form class="notice" method="post" action="/message/{{ mail.id }}/receipt" data-live>
+        {{ ui.icon("eye") }}
+        <span class="notice__text">{{ t.receipt_asked }}</span>
+        <button class="btn btn--sm btn--outline" type="submit">{{ t.receipt_send }}</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {# An invitation goes above the email: when the meeting is matters more than how it
+       is described in the body. It is answered right here, without opening the attachment
+       in another program. #}
+    {% if mail.invite %}
+    <section class="invite{% if mail.invite.cancelled %} is-off{% endif %}">
+      <header class="invite__head">
+        {{ ui.icon("calendar") }}
+        <h2 class="invite__title">{{ mail.invite.summary }}</h2>
+        {% if mail.invite.cancelled %}{{ ui.badge(t.ics_cancelled, "bad") }}{% endif %}
+      </header>
+      <dl class="facts">
+        {% if mail.invite.when %}<dt>{{ t.ics_when }}</dt><dd>{{ mail.invite.when }}</dd>{% endif %}
+        {% if mail.invite.location %}<dt>{{ t.ics_where }}</dt><dd>{{ mail.invite.location }}</dd>{% endif %}
+        {% if mail.invite.organizer %}<dt>{{ t.ics_who }}</dt><dd>{{ mail.invite.organizer }}</dd>{% endif %}
+      </dl>
+      {% if not mail.invite.cancelled %}
+      <div class="invite__answer">
+        <span class="muted">{{ t.ics_going }}</span>
+        <form method="post" action="/message/{{ mail.id }}/invite/yes" data-live><button class="btn btn--primary btn--sm" type="submit">{{ t.ics_yes }}</button></form>
+        <form method="post" action="/message/{{ mail.id }}/invite/maybe" data-live><button class="btn btn--outline btn--sm" type="submit">{{ t.ics_maybe }}</button></form>
+        <form method="post" action="/message/{{ mail.id }}/invite/no" data-live><button class="btn btn--outline btn--sm" type="submit">{{ t.ics_no }}</button></form>
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {# The body. A laid-out email is shown in its own layout, in a frame without
+       permissions: no scripts, no access to the page, no network without asking.
+       A plain email and text use our font and our colours. #}
+    <div class="letter__body">
+      {% if mail.frame %}
+      <iframe class="letter__frame" data-letter-frame title="{{ mail.subject }}"
+              sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+              referrerpolicy="no-referrer" srcdoc="{{ mail.frame }}"></iframe>
+      {% else %}
+      <div class="prose">{{ mail.html | safe }}</div>
+      {% endif %}
+    </div>
+
+    {% if mail.attachments %}
+    {# Attachments as tiles. An image is visible at once: to see whether it is
+       the right file, there is no need to download or open it. The rest
+       show their type in large letters: the name and size say enough.
+
+       A dangerous file is named right on the tile ("program", "forgery"),
+       it is not shown in place, and the client asks before saving it.
+       With an antivirus the page learns its verdict itself on files it
+       has not seen yet (`data-av`): the email does not wait for the check. #}
+    <section class="files"{% if mail.antivirus %} data-av="{{ mail.id }}" data-av-clean="{{ t.file_checked }}" data-av-infected="{{ t.file_infected }}" data-av-big="{{ t.file_big }}"{% endif %}>
+      <header class="split">
+        <h2 class="caps">{{ t.letter_files }} · {{ mail.attachments | length }}</h2>
+        {% if mail.attachments | length > 1 %}
+        {# An archive carries everything that can be saved one by one, the dangerous ones too:
+           the same question about them. #}
+        <a class="btn btn--sm" href="/message/{{ mail.id }}/files.zip"{% if mail.files_risky %} data-risk-ask="{{ t.risk_ask_all }}" data-risk-text="{{ t.risk_ask_text }}" data-risk-yes="{{ t.file_save }}"{% endif %}>{{ ui.icon("download") }}<span>{{ t.files_all }}</span></a>
+        {% endif %}
+      </header>
+      <ul class="files__grid">
+        {% for file in mail.attachments %}
+        {# It cannot be downloaded at all: the antivirus found a virus or the administrator
+           banned programs from emails. #}
+        {% set shut = file.check == "infected" or file.blocked %}
+        {# What to ask before saving, for a dangerous file. The file name
+           came from a stranger: it goes into the attributes defused. #}
+        {% set ask = (' data-risk-ask="' ~ (file.risk_ask | e) ~ '" data-risk-text="' ~ (t.risk_ask_text | e) ~ '" data-risk-yes="' ~ (t.file_save | e) ~ '"') if file.risk else "" %}
+        <li class="file{% if shut %} file--shut{% endif %}" data-file="{{ file.index }}" data-check="{{ file.check }}"{% if file.risk %} data-risk="{{ file.risk }}"{% endif %}>
+          {% if file.preview == "image" and not shut %}
+          <img class="file__thumb" src="/message/{{ mail.id }}/file/{{ file.index }}?view=1" alt="" loading="lazy" decoding="async">
+          {% else %}
+          <span class="file__kind" aria-hidden="true">{{ file.kind }}</span>
+          {% endif %}
+          <span class="file__text">
+            <span class="file__name truncate" title="{{ file.name }}">{{ file.name }}</span>
+            <span class="file__size truncate">{{ file.size }}{# What to know about the file goes on the same line as its size. #}
+              {%- if file.check == "infected" %} · <span class="file__note file__note--bad" data-file-note>{{ t.file_infected }} {{ file.virus }}</span>
+              {%- elif file.blocked %} · <span class="file__note file__note--bad" data-file-note title="{{ t.told_file_blocked }}">{{ t.file_blocked }}</span>
+              {%- elif file.risk %} · <span class="file__note file__note--warn" data-file-note title="{{ t['risk_tip_' ~ file.risk] }}">{{ file.risk_word }}</span>
+              {%- elif file.check == "clean" %} · <span class="file__note" data-file-note>{{ t.file_checked }}</span>
+              {%- elif file.check == "big" %} · <span class="file__note" data-file-note>{{ t.file_big }}</span>
+              {%- else %}<span class="file__note" data-file-note hidden></span>{% endif %}</span>
+          </span>
+          {# The whole tile means "view" if the file can be shown
+             here, otherwise "save". The second button always saves. #}
+          {% if shut %}
+          {% elif file.preview %}
+          <button class="file__open" type="button" aria-label="{{ t.file_view }}: {{ file.name }}"
+                  data-peek-url="/message/{{ mail.id }}/file/{{ file.index }}?view=1"
+                  data-peek-kind="{{ file.preview }}" data-peek-title="{{ file.name }}"></button>
+          {% else %}
+          <a class="file__open" href="/message/{{ mail.id }}/file/{{ file.index }}" download="{{ file.name }}"
+             aria-label="{{ t.file_save }}: {{ file.name }}"{{ ask | safe }}></a>
+          {% endif %}
+          {% if not shut %}
+          {{ ui.icon_link("/message/" ~ mail.id ~ "/file/" ~ file.index, "download", t.file_save, "btn--sm file__save", "right", 'download="' ~ (file.name | e) ~ '"' ~ ask) }}
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {# Reactions are an icon instead of a "thanks, got it" reply. It goes out as an email
+       of a special kind to all participants of the conversation; Gmail and those who
+       understand it put the icon under the email, the rest see an ordinary
+       email. There is no button where such an email would be out of place: on
+       newsletters, on emails to twenty addresses and on those that came as a blind copy. #}
+    {% if mail.reactions or mail.can_react %}
+    <div class="reacts" data-reacts="{{ mail.id }}">
+      {% for r in mail.reactions %}
+      <span class="chip chip--react{% if r.mine %} is-mine{% endif %}" data-tip="{{ r.who }}" data-tip-side="top"><span class="reacts__emoji">{{ r.emoji }}</span>{% if r.count > 1 %}<span>{{ r.count }}</span>{% endif %}</span>
+      {% endfor %}
+      {% if mail.can_react %}
+      {% call ui.menu("smile", t.react_add, "", "btn btn--icon btn--sm reacts__add", "up", "top") %}
+        <div class="emoji" data-emoji data-react="{{ mail.id }}"></div>
+      {% endcall %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</li>

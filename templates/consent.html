@@ -1,0 +1,64 @@
+{# SPDX-License-Identifier: LicenseRef-mailrust-EE #}
+{% extends "layout.html" %}
+{% import "components.html" as ui %}
+{% import "agent_rights.html" as rights %}
+{% block title %}{{ t.consent_title }} — {{ t.app_name }}{% endblock %}
+
+{% block body %}
+{# ═══════════════════════════════════════════════════════════════════
+   Agent consent.
+
+   A program (claude.ai, ChatGPT, Claude Code, Cursor) asks for access to the
+   mail. The person sees who it is, where its description comes from and where it
+   will send them after the answer, and chooses rights with the same form as on the
+   Agents screen. If it cannot be connected (unknown program, a return address that is not
+   its own), only words and a way back to the mail: leading a person to an unchecked
+   address is exactly what a forgery wants.
+   ═══════════════════════════════════════════════════════════════════ #}
+<main class="gate gate--wide">
+  <section class="gate__pitch">
+    <canvas class="gate__flow" data-flow aria-hidden="true"></canvas>
+    {{ ui.brand(t.app_name, "/") }}
+    <div class="gate__words">
+      <h1 class="gate__title">{{ t.consent_pitch | replace("\n", "<br>") | safe }}</h1>
+      <p class="gate__caption">{{ t.consent_caption }}</p>
+    </div>
+  </section>
+
+  <section class="gate__panel">
+    <div class="gate__box">
+      {% if problem %}
+      <h2 class="gate__head">{{ t.consent_problem }}</h2>
+      {{ ui.notice(problem, "bad", "alert") }}
+      <a class="btn btn--outline btn--lg btn--block" href="/mail" data-consent-back>{{ t.consent_back }}</a>
+      {% else %}
+      <h2 class="gate__head" data-consent-head>{{ t.consent_head | replace("{client}", client.name) }}</h2>
+      <div class="table table--facts" data-consent-facts>
+        <div class="table__row"><span class="table__cell table__cell--main">{{ t.consent_program }}</span><span class="table__cell table__cell--meta">{{ client.name }}</span></div>
+        <div class="table__row"><span class="table__cell table__cell--main">{{ t.consent_returns }}</span><span class="table__cell table__cell--meta" data-consent-returns>{{ client.returns }}</span></div>
+        <div class="table__row"><span class="table__cell table__cell--main">{{ t.consent_account }}</span><span class="table__cell table__cell--meta">{{ account }}</span></div>
+      </div>
+      {% if client.checked %}
+      <p class="field__hint" data-consent-checked>{{ t.consent_checked | replace("{host}", client.checked) }}</p>
+      {% else %}
+      {{ ui.notice(t.consent_self_named, "warn", "alert") }}
+      {% endif %}
+      {% if again %}{{ ui.notice(t.consent_again, "", "spark") }}{% endif %}
+
+      <form class="form" method="post" action="/mcp/authorize" data-consent>
+        {% for f in carry %}<input type="hidden" name="{{ f.name }}" value="{{ f.value }}">{% endfor %}
+        {{ ui.field(t.consent_name, "name", name, "text", "", "", true) }}
+        {{ rights.fields(a, boxes, t, c.mail_levels, c.plain_levels, c.outreach_levels, c.mailings_levels, direct) }}
+        <div class="field"><span class="field__label">{{ t.agents_expiry }}</span>{{ ui.pick("expires", c.expiry, "0") }}</div>
+        <div class="form__foot">
+          <button class="btn btn--primary btn--lg" type="submit" name="decision" value="allow" data-consent-allow>{{ t.consent_allow }}</button>
+          <button class="btn btn--outline btn--lg" type="submit" name="decision" value="deny" formnovalidate data-consent-deny>{{ t.consent_deny }}</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="gate__foot">{{ ui.locale_switch(locales, locale, keep) }}</div>
+  </section>
+</main>
+{% endblock %}
