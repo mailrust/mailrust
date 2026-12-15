@@ -18,11 +18,17 @@
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#101011">
   <link rel="apple-touch-icon" href="/static/icon-192.png">
+  {% if t.skin_logo %}
+  <link rel="icon" href="{{ t.skin_logo }}">
+  {% else %}
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/static/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="/static/favicon-16.png" sizes="16x16" type="image/png">
+  {% endif %}
 
   <link rel="stylesheet" href="/assets/app.css?v={{ asset_version }}">
+  {# A host's accent colour, after the styles so it wins (see src/hosting.rs). #}
+  {% if t.skin_css %}<style>{{ t.skin_css }}</style>{% endif %}
   <script src="/assets/app.js?v={{ asset_version }}" defer></script>
 </head>
 <body>

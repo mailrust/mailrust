@@ -50,7 +50,12 @@
       </form>
       {% else %}
       <form class="stack gap-4" method="post" action="/login" autocomplete="on">
+        {% if mailbox %}
+        {# Text, not email: the host's own staff sign in here too, with a login of ours. #}
+        {{ ui.field(t.login_field_mailbox, "login", "", "text", "", t.login_mailbox_hint, true, false, "username", true, "gate__input", 'inputmode="email"') }}
+        {% else %}
         {{ ui.field(t.login_field_user, "login", "", "text", "", "", true, false, "username", true, "gate__input") }}
+        {% endif %}
         {{ ui.field(t.login_field_password, "password", "", "password", "", "", true, false, "current-password", false, "gate__input") }}
         <button class="btn btn--primary btn--lg btn--block" type="submit">{{ t.login_submit }}</button>
       </form>

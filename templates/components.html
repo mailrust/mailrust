@@ -24,8 +24,14 @@
 {# ── The logo. #}
 {% macro brand(word, href="") %}
 {% if href %}<a class="brand" href="{{ href }}">{% else %}<span class="brand">{% endif %}
-  {% include "brand_mark.html" %}
+  {# A host's own logo replaces the mark; a host's name without a logo goes without
+     mailrust's mark; a logo with the name drawn in it goes without the text, and
+     the name becomes its description (see src/hosting.rs). #}
+  {% if t.skin_logo_only %}<img class="brand__logo brand__logo--alone" src="{{ t.skin_logo }}" alt="{{ word }}">
+  {% else %}
+  {% if t.skin_logo %}<img class="brand__logo" src="{{ t.skin_logo }}" alt="">{% elif not t.skin_named %}{% include "brand_mark.html" %}{% endif %}
   <span>{{ word }}</span>
+  {% endif %}
 {% if href %}</a>{% else %}</span>{% endif %}
 {% endmacro %}
 

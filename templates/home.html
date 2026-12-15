@@ -22,7 +22,7 @@
   </header>
 
   <div class="home__center">
-    <h1 class="home__word">mailrust</h1>
+    <h1 class="home__word">{{ t.app_name }}</h1>
     <p class="home__line">{{ t.home_tagline }}</p>
 
     {# Three lines instead of a feature list: on one screen a list
@@ -36,7 +36,7 @@
   </div>
 
   <footer class="home__foot">
-    <span>mailrust.com</span>
+    {% if not t.skin_on %}<span>mailrust.com</span>{% endif %}
     {{ ui.locale_switch(locales, locale) }}
   </footer>
 </main>

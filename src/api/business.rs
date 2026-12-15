@@ -123,8 +123,29 @@ pub async fn gate(State(state): State<AppState>, jar: CookieJar, headers: Header
         return next.run(request).await;
     }
     let status = crate::license::status(&state.store);
-    if status.business() {
+    // In hosting mode Business is also a switch on each person (see src/hosting.rs):
+    // the license is the host's, and the host turns it on for the mailboxes that paid.
+    let mailbox_off = status.business() && owner(&state, &jar, request.headers(), &path).is_some_and(|user| !personal(&user));
+    if status.business() && !mailbox_off {
         return next.run(request).await;
+    }
+    if mailbox_off && path.starts_with("/api/") {
+        let body = json!({
+            "ok": false,
+            "error": "business_required",
+            "message": "this is part of Business, and Business is not on for this mailbox: ask your hosting provider",
+        });
+        return (StatusCode::PAYMENT_REQUIRED, axum::Json(body)).into_response();
+    }
+    if mailbox_off && path == "/mcp" {
+        let body = json!({
+            "jsonrpc": "2.0",
+            "error": {
+                "code": -32001,
+                "message": "AI agents are part of Business, and Business is not on for this mailbox. Ask your hosting provider to turn it on.",
+            },
+        });
+        return (StatusCode::FORBIDDEN, axum::Json(body)).into_response();
     }
     if path.starts_with("/api/") {
         let body = json!({
@@ -161,6 +182,33 @@ pub async fn gate(State(state): State<AppState>, jar: CookieJar, headers: Header
     }
 }
 
+/// Whose request this is: the signed-in person, the owner of a website key, or the person
+/// an agent works for. `None` when nobody is recognised: then the handler answers as it does.
+fn owner(state: &AppState, jar: &CookieJar, headers: &HeaderMap, path: &str) -> Option<crate::store::users::User> {
+    let bearer = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token.trim().to_string());
+    let user_id = if path.starts_with("/api/") {
+        state.store.api_key_by_secret(bearer.as_deref()?).ok().flatten()?.user_id
+    } else if path == "/mcp" {
+        let token = bearer?;
+        let agent = if token.starts_with(crate::store::grants::ACCESS_PREFIX) { state.store.agent_by_access(&token) } else { state.store.agent_by_key(&token) };
+        agent.ok().flatten()?.user_id
+    } else {
+        return current_user(state, jar);
+    };
+    state.store.user_by_id(user_id).ok().flatten()
+}
+
+/// Business is on for this person: always on an ordinary installation, per mailbox in
+/// hosting mode. The host's administrators always have it.
+fn personal(user: &crate::store::users::User) -> bool {
+    user.business || user.role == Role::Admin
+}
+
 /// The page of a closed section: what it holds and how to turn it on.
 fn page(state: &AppState, user: &crate::store::users::User, ctx: &super::PageContext, area: Area, status: &Status) -> anyhow::Result<String> {
     let word = |key: &str| ctx.dict.get(key).cloned().unwrap_or_else(|| key.to_string());
@@ -184,6 +232,7 @@ fn page(state: &AppState, user: &crate::store::users::User, ctx: &super::PageCon
         heading => word("business_heading").replace("{area}", &title),
         ended => ended,
         admin => user.role == Role::Admin,
+        hosted => user.mailbox,
         can_try => status.can_try(),
         back => area.home(),
         pricing => crate::license::PRICING_URL,

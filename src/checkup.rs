@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//! The free mail checks on mailrust.com (`/tools/…`): what SPF, DKIM, DMARC, MX and the
-//! blacklists say about any domain a visitor types.
+//! The free mail checks on mailrust.com (`/tools/…`): what SPF, DKIM, DMARC, BIMI, MX,
+//! the reverse records and the blacklists say about any domain a visitor types. (The
+//! email header analyzer reads pasted text, not DNS: `headers`.)
 //!
 //! The same lookups as the product's Deliverability screen (`health`), but for a stranger's
 //! domain and on a public page, so three things are added:
@@ -46,6 +47,28 @@ pub fn clean_selector(raw: &str) -> Option<String> {
         && !name.starts_with(['-', '.'])
         && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '.'));
     fits.then_some(name)
+}
+
+/// An address as typed, for the reverse lookup: only a public one is asked about.
+pub fn clean_ip(raw: &str) -> Option<String> {
+    let raw = raw.trim().trim_start_matches('[').trim_end_matches(']');
+    let ip: std::net::IpAddr = raw.parse().ok()?;
+    (!health::is_private(&ip.to_string())).then(|| ip.to_string())
+}
+
+/// What the reverse lookup was asked about: one address, or a domain's mail servers.
+pub enum PtrTarget {
+    Ip(String),
+    Domain(String),
+}
+
+/// The reverse lookup's target as typed. `Err` says why not: "private" for a private address.
+pub fn ptr_target(raw: &str) -> Result<PtrTarget, &'static str> {
+    let bare = raw.trim().trim_start_matches('[').trim_end_matches(']');
+    if bare.parse::<std::net::IpAddr>().is_ok() {
+        return clean_ip(bare).map(PtrTarget::Ip).ok_or("private");
+    }
+    clean(raw).map(PtrTarget::Domain).ok_or("domain")
 }
 
 /// One mail server of the domain.
@@ -105,6 +128,12 @@ pub struct Report {
     pub mta_sts: bool,
     pub tls_rpt: bool,
     pub bimi: bool,
+    /// The BIMI record at `default._bimi`, and its tags in order.
+    pub bimi_record: String,
+    pub bimi_tags: Vec<(String, String)>,
+    /// The reverse lookup only (`/tools/ptr-lookup`): `addresses` without blacklists,
+    /// and no other records.
+    pub ptr_only: bool,
     /// Blacklists: only when asked for (the deep check).
     pub deep: bool,
     pub addresses: Vec<Address>,
@@ -163,7 +192,7 @@ fn spf_lookups(record: &str) -> usize {
     total
 }
 
-/// The tags of a DMARC record, in their order.
+/// The tags of a DMARC or BIMI record, in their order.
 fn dmarc_tags(record: &str) -> Vec<(String, String)> {
     record
         .split(';')
@@ -235,10 +264,16 @@ fn ask(lists: &'static [health::List], name: &str) -> Vec<Listed> {
     })
 }
 
-/// The blacklists: the addresses of the first two mail servers, and the domain itself.
-/// A name without MX is taken for a server itself (`mail.example.com`): its own
-/// addresses are asked about.
-fn lists_of(domain: &str, mx: &[Mx]) -> (Vec<Address>, Vec<Listed>) {
+/// The reverse record of an address, and whether its name leads back to the address.
+fn reverse_of(ip: &str) -> (String, bool) {
+    let ptr = health::dig(&["-x", ip]).unwrap_or_default().lines().next().unwrap_or_default().trim().trim_end_matches('.').to_lowercase();
+    let confirmed = !ptr.is_empty() && health::addresses_of(&ptr).contains(&ip.to_string());
+    (ptr, confirmed)
+}
+
+/// The sending addresses to ask about: of the first two mail servers, or of the name
+/// itself when it has no MX (`mail.example.com`). Public ones, four at most.
+fn sending_ips(domain: &str, mx: &[Mx]) -> Vec<String> {
     let own = if mx.is_empty() { health::addresses_of(domain) } else { Vec::new() };
     let mut ips: Vec<String> = Vec::new();
     for ip in mx.iter().take(2).flat_map(|mx| mx.ips.iter()).chain(own.iter()) {
@@ -246,12 +281,19 @@ fn lists_of(domain: &str, mx: &[Mx]) -> (Vec<Address>, Vec<Listed>) {
             ips.push(ip.clone());
         }
     }
+    ips
+}
+
+/// The blacklists: the addresses of the first two mail servers, and the domain itself.
+/// A name without MX is taken for a server itself (`mail.example.com`): its own
+/// addresses are asked about.
+fn lists_of(domain: &str, mx: &[Mx]) -> (Vec<Address>, Vec<Listed>) {
+    let ips = sending_ips(domain, mx);
     std::thread::scope(|scope| {
         let jobs: Vec<_> = ips
             .iter()
             .map(|ip| scope.spawn(move || {
-                let ptr = health::dig(&["-x", ip]).unwrap_or_default().lines().next().unwrap_or_default().trim().trim_end_matches('.').to_lowercase();
-                let confirmed = !ptr.is_empty() && health::addresses_of(&ptr).contains(ip);
+                let (ptr, confirmed) = reverse_of(ip);
                 let lists = health::reversed(ip).map(|name| ask(health::IP_LISTS, &name)).unwrap_or_default();
                 Address { ip: ip.clone(), ptr, confirmed, lists }
             }))
@@ -264,16 +306,36 @@ fn lists_of(domain: &str, mx: &[Mx]) -> (Vec<Address>, Vec<Listed>) {
 
 /// Every verdict `judge` can give: the site has words for each (`checkup` in the words).
 #[cfg(test)]
-pub const CODES: [&str; 23] = [
+pub const CODES: [&str; 35] = [
     "mx_missing", "mx_found", "spf_missing", "spf_strict", "spf_soft", "spf_redirect", "spf_open", "spf_lookups", "spf_lookups_ok", "spf_many",
     "dmarc_missing", "dmarc_reject", "dmarc_quarantine", "dmarc_none", "dmarc_pct", "dkim_found", "dkim_unknown", "dkim_missing", "lists_clean", "lists_listed",
     "ptr_missing", "ptr_mismatch", "mta_sts_missing",
+    "bimi_missing", "bimi_found", "bimi_logo_missing", "bimi_logo_https", "bimi_logo_svg", "bimi_vmc", "bimi_no_vmc", "bimi_dmarc_weak",
+    "ptr_ok", "ptr_none", "ptr_ip_missing", "ptr_ip_mismatch",
 ];
 
 /// What the records mean, from the worst to the good. Pure: the tests feed it reports.
 pub fn judge(report: &Report) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut say = |level: &'static str, code: &'static str, value: String| out.push(Finding { level, code, value });
+
+    // The reverse lookup judges the addresses alone, one line each.
+    if report.ptr_only {
+        if report.addresses.is_empty() {
+            say("bad", "ptr_none", String::new());
+        }
+        for a in &report.addresses {
+            if a.ptr.is_empty() {
+                say("bad", "ptr_ip_missing", a.ip.clone());
+            } else if !a.confirmed {
+                say("warn", "ptr_ip_mismatch", format!("{} → {}", a.ip, a.ptr));
+            } else {
+                say("ok", "ptr_ok", format!("{} → {}", a.ip, a.ptr));
+            }
+        }
+        out.sort_by_key(|f| match f.level { "bad" => 0, "warn" => 1, "ok" => 2, _ => 3 });
+        return out;
+    }
 
     if report.mx.is_empty() {
         say("bad", "mx_missing", String::new());
@@ -338,6 +400,29 @@ pub fn judge(report: &Report) -> Vec<Finding> {
         }
     }
 
+    // BIMI shows the logo only when DMARC enforces: quarantine or reject, on all mail.
+    if report.bimi_record.is_empty() {
+        // Optional: a note, not a fault.
+        say("info", "bimi_missing", String::new());
+    } else {
+        let tag = |name: &str| report.bimi_tags.iter().find(|(tag, _)| tag == name).map(|(_, value)| value.trim().to_string()).filter(|v| !v.is_empty());
+        match tag("l") {
+            None => say("bad", "bimi_logo_missing", String::new()),
+            Some(logo) if !logo.to_lowercase().starts_with("https://") => say("bad", "bimi_logo_https", logo),
+            Some(logo) if !logo.to_lowercase().split(['?', '#']).next().unwrap_or_default().ends_with(".svg") => say("warn", "bimi_logo_svg", logo),
+            Some(logo) => say("ok", "bimi_found", logo),
+        }
+        match tag("a") {
+            Some(cert) => say("ok", "bimi_vmc", cert),
+            None => say("info", "bimi_no_vmc", String::new()),
+        }
+        let policy = report.dmarc_tags.iter().find(|(tag, _)| tag == "p").map(|(_, v)| v.to_lowercase()).unwrap_or_default();
+        let pct = report.dmarc_tags.iter().find(|(tag, _)| tag == "pct").and_then(|(_, v)| v.parse::<u32>().ok()).unwrap_or(100);
+        if !matches!(policy.as_str(), "quarantine" | "reject") || pct < 100 {
+            say("bad", "bimi_dmarc_weak", String::new());
+        }
+    }
+
     if !report.mta_sts {
         say("info", "mta_sts_missing", String::new());
     }
@@ -355,7 +440,8 @@ pub fn check(domain: &str, selector: &str, deep: bool) -> Report {
         let dkim = scope.spawn(|| dkim_of(&domain, selector));
         let flags = scope.spawn(|| {
             let has = |name: String, start: &str| txt(&name).iter().any(|line| line.to_lowercase().replace(' ', "").starts_with(start));
-            (has(format!("_mta-sts.{domain}"), "v=stsv1"), has(format!("_smtp._tls.{domain}"), "v=tlsrptv1"), has(format!("default._bimi.{domain}"), "v=bimi1"))
+            let bimi = txt(&format!("default._bimi.{domain}")).into_iter().find(|line| line.to_lowercase().replace(' ', "").starts_with("v=bimi1")).unwrap_or_default();
+            (has(format!("_mta-sts.{domain}"), "v=stsv1"), has(format!("_smtp._tls.{domain}"), "v=tlsrptv1"), bimi)
         });
         (mx.join().unwrap_or_default(), spf.join().unwrap_or_default(), dmarc.join().unwrap_or_default(), dkim.join().unwrap_or_default(), flags.join().unwrap_or_default())
     });
@@ -372,7 +458,9 @@ pub fn check(domain: &str, selector: &str, deep: bool) -> Report {
         selector: selector.to_string(),
         mta_sts: flags.0,
         tls_rpt: flags.1,
-        bimi: flags.2,
+        bimi: !flags.2.is_empty(),
+        bimi_tags: dmarc_tags(&flags.2),
+        bimi_record: flags.2,
         deep,
         addresses,
         domain_lists,
@@ -383,6 +471,33 @@ pub fn check(domain: &str, selector: &str, deep: bool) -> Report {
     report.counts = (count("ok"), count("warn"), count("bad"));
     report
 }
+
+/// The reverse lookup: the PTR of one address, or of a domain's sending addresses.
+pub fn check_ptr(target: &PtrTarget) -> Report {
+    let (domain, mx, ips) = match target {
+        PtrTarget::Ip(ip) => (ip.clone(), Vec::new(), vec![ip.clone()]),
+        PtrTarget::Domain(domain) => {
+            let mx = mx_of(domain);
+            let ips = sending_ips(domain, &mx);
+            (domain.clone(), mx, ips)
+        }
+    };
+    let addresses = std::thread::scope(|scope| {
+        let jobs: Vec<_> = ips.iter().map(|ip| scope.spawn(move || {
+            let (ptr, confirmed) = reverse_of(ip);
+            Address { ip: ip.clone(), ptr, confirmed, lists: Vec::new() }
+        })).collect();
+        jobs.into_iter().filter_map(|job| job.join().ok()).collect()
+    });
+    let mut report = Report { domain, mx, addresses, ptr_only: true, selector: PTR.to_string(), ..Default::default() };
+    report.findings = judge(&report);
+    let count = |level: &str| report.findings.iter().filter(|f| f.level == level).count();
+    report.counts = (count("ok"), count("warn"), count("bad"));
+    report
+}
+
+/// The selector a reverse lookup is kept under: no real selector has an `@`.
+pub const PTR: &str = "@ptr";
 
 /// Why a check did not run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -494,6 +609,8 @@ mod tests {
             dmarc_tags: dmarc_tags("v=DMARC1; p=reject"),
             dkim: vec![Dkim { selector: "google".into(), record: "v=DKIM1; k=rsa; p=MIIB".into() }],
             mta_sts: true,
+            bimi_record: "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem".into(),
+            bimi_tags: dmarc_tags("v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem"),
             ..Default::default()
         }
     }
@@ -528,7 +645,45 @@ mod tests {
         let mut empty = Report::default();
         empty.deep = true;
         let codes: Vec<&str> = judge(&empty).iter().map(|f| f.code).collect();
-        assert_eq!(codes, ["mx_missing", "spf_missing", "dmarc_missing", "lists_clean", "dkim_unknown", "mta_sts_missing"]);
+        assert_eq!(codes, ["mx_missing", "spf_missing", "dmarc_missing", "lists_clean", "dkim_unknown", "bimi_missing", "mta_sts_missing"]);
+    }
+
+    #[test]
+    fn bimi_needs_a_logo_over_https_and_an_enforcing_dmarc() {
+        let mut r = report();
+        r.bimi_record = "v=BIMI1; l=https://example.com/logo.svg; a=https://example.com/vmc.pem".into();
+        r.bimi_tags = dmarc_tags(&r.bimi_record);
+        let codes: Vec<&str> = judge(&r).iter().map(|f| f.code).collect();
+        assert!(codes.contains(&"bimi_found") && codes.contains(&"bimi_vmc") && !codes.contains(&"bimi_dmarc_weak"), "{codes:?}");
+
+        r.bimi_record = "v=BIMI1; l=http://example.com/logo.png".into();
+        r.bimi_tags = dmarc_tags(&r.bimi_record);
+        r.dmarc_tags = dmarc_tags("v=DMARC1; p=none");
+        let codes: Vec<&str> = judge(&r).iter().map(|f| f.code).collect();
+        assert!(codes.contains(&"bimi_logo_https") && codes.contains(&"bimi_no_vmc") && codes.contains(&"bimi_dmarc_weak"), "{codes:?}");
+        let mut none = report();
+        none.bimi_record.clear();
+        none.bimi_tags.clear();
+        assert!(judge(&none).iter().any(|f| f.code == "bimi_missing" && f.level == "info"));
+    }
+
+    #[test]
+    fn the_reverse_lookup_takes_public_addresses_and_names() {
+        assert!(matches!(ptr_target("8.8.8.8"), Ok(PtrTarget::Ip(ip)) if ip == "8.8.8.8"));
+        assert!(matches!(ptr_target("[2001:4860:4860::8888]"), Ok(PtrTarget::Ip(_))));
+        assert!(matches!(ptr_target("192.168.1.10"), Err("private")));
+        assert!(matches!(ptr_target("127.0.0.1"), Err("private")));
+        assert!(matches!(ptr_target("Mail.Example.com"), Ok(PtrTarget::Domain(d)) if d == "mail.example.com"));
+        assert!(matches!(ptr_target("-x"), Err("domain")));
+    }
+
+    #[test]
+    fn the_reverse_lookup_judges_each_address() {
+        let a = |ip: &str, ptr: &str, confirmed| Address { ip: ip.into(), ptr: ptr.into(), confirmed, lists: Vec::new() };
+        let r = Report { ptr_only: true, addresses: vec![a("203.0.113.7", "mx.example.com", true), a("203.0.113.8", "", false), a("203.0.113.9", "host.isp.net", false)], ..Default::default() };
+        let codes: Vec<&str> = judge(&r).iter().map(|f| f.code).collect();
+        assert_eq!(codes, ["ptr_ip_missing", "ptr_ip_mismatch", "ptr_ok"]);
+        assert_eq!(judge(&Report { ptr_only: true, ..Default::default() })[0].code, "ptr_none");
     }
 
     #[test]

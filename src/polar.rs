@@ -10,6 +10,13 @@
 //! release. The access token and the webhook secret are handed over by systemd
 //! (`LoadCredential=polar-token:…`, `polar-webhook:…`) or named by
 //! `MAILRUST_POLAR_TOKEN` / `MAILRUST_POLAR_WEBHOOK` (paths to files).
+//!
+//! Hosting partners pay by use: their product (`mailrust_plan` = `hosting`) has a
+//! metered price on the meter that sums `HOSTING_EVENT` events. A partner's installation
+//! reports how many mailboxes its license counts; we keep the peak of the subscription's
+//! current period and send Polar only what the peak grew by, so the period's bill is its
+//! highest day. Polar charges the card at the end of the period, and that paid order
+//! renews the partner's key.
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -27,6 +34,14 @@ const WEBHOOK_SKEW: i64 = 300;
 
 /// How long the product list is kept before asking Polar again.
 const PRODUCTS_SECONDS: i64 = 3600;
+
+/// The plan of hosting partners, billed by use.
+pub const HOSTING: &str = "hosting";
+
+/// The event a partner's usage goes to Polar as, and its number: the hosting meter
+/// sums `HOSTING_PROPERTY` of these events.
+pub const HOSTING_EVENT: &str = "mailrust_hosting";
+pub const HOSTING_PROPERTY: &str = "mailboxes";
 
 fn secret(env: &str, credential: &str) -> Option<String> {
     let path = std::env::var(env)
@@ -206,6 +221,26 @@ pub async fn products() -> Result<Vec<Product>> {
     Ok(list)
 }
 
+/// Whether a plan is on sale, from the kept product list, without waiting for Polar: a page
+/// must not hang on it. A stale list is refreshed in the background for the next visitor.
+pub fn on_sale(plan: &str) -> bool {
+    if !on() {
+        return false;
+    }
+    let now = chrono::Utc::now().timestamp();
+    let kept = PRODUCTS.lock().ok().and_then(|cached| cached.clone());
+    if kept.as_ref().is_none_or(|(at, _)| now - at >= PRODUCTS_SECONDS)
+        && let Ok(runtime) = tokio::runtime::Handle::try_current()
+    {
+        runtime.spawn(async {
+            if let Err(e) = products().await {
+                tracing::warn!("polar: products not refreshed: {e:#}");
+            }
+        });
+    }
+    kept.is_some_and(|(_, list)| list.iter().any(|product| product.plan == plan))
+}
+
 /// A checkout for a plan and term; the address to send the buyer to. For a product sold
 /// per mailbox `boxes` is how many (kept within the limits), for others it is ignored.
 pub async fn checkout(plan: &str, interval: &str, boxes: u32, base: &str) -> Result<String> {
@@ -217,7 +252,7 @@ pub async fn checkout(plan: &str, interval: &str, boxes: u32, base: &str) -> Res
     let mut body = json!({
         "products": [product.id],
         "success_url": format!("{base}/account?said=bought"),
-        "return_url": format!("{base}/pricing"),
+        "return_url": format!("{base}{}", if plan == HOSTING { "/hosting" } else { "/pricing" }),
     });
     if product.per_box {
         body["units"] = json!(boxes.clamp(MIN_BOXES, MAX_BOXES));
@@ -267,6 +302,9 @@ pub fn verify_here(id: &str, timestamp: &str, signatures: &str, body: &[u8]) -> 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Paid {
     pub order: String,
+    /// Why Polar made the order: `subscription_create`, `subscription_cycle`, … Empty
+    /// for a start we record ourselves.
+    pub reason: String,
     pub subscription: String,
     pub customer: String,
     pub name: String,
@@ -295,6 +333,7 @@ pub fn paid_of(event: &Value) -> Option<Paid> {
         .unwrap_or_else(|| email.clone());
     Some(Paid {
         order: text(data.get("id")),
+        reason: text(data.get("billing_reason")),
         subscription: text(data.get("subscription_id")),
         customer: [text(customer.and_then(|c| c.get("id"))), text(data.get("customer_id"))].into_iter().find(|id| !id.is_empty()).unwrap_or_default(),
         name,
@@ -337,9 +376,108 @@ pub fn resized_of(event: &Value) -> Option<Resized> {
     .filter(|change| !change.subscription.is_empty())
 }
 
+/// A hosting partner's subscription that just became active: the first key does not wait
+/// for money (the partner pays at the end of the period, for what was used). `None` for
+/// anything else.
+pub fn started_of(event: &Value) -> Option<Paid> {
+    let data = event.get("data")?;
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    if text(data.get("status")) != "active" {
+        return None;
+    }
+    let product = data.get("product").and_then(product_of).filter(|product| product.plan == HOSTING)?;
+    let subscription = text(data.get("id"));
+    let customer = data.get("customer");
+    let email = text(customer.and_then(|c| c.get("email")));
+    let name = text(customer.and_then(|c| c.get("name")));
+    Some(Paid {
+        order: format!("start-{subscription}"),
+        reason: String::new(),
+        customer: [text(customer.and_then(|c| c.get("id"))), text(data.get("customer_id"))].into_iter().find(|id| !id.is_empty()).unwrap_or_default(),
+        name: if name.is_empty() { email.clone() } else { name },
+        email,
+        subscription,
+        product,
+    })
+    .filter(|paid| !paid.subscription.is_empty() && !paid.email.is_empty())
+}
+
+/// A subscription's current billing period: its customer, the start as Polar writes it,
+/// and the end in seconds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Period {
+    pub customer: String,
+    pub start: String,
+    pub end: i64,
+}
+
+/// The period from Polar's subscription object; `None` without both ends.
+pub fn period_of(subscription: &Value) -> Option<Period> {
+    let text = |key: &str| subscription.get(key).and_then(Value::as_str).unwrap_or_default().trim().to_string();
+    let start = text("current_period_start");
+    let end = chrono::DateTime::parse_from_rfc3339(&text("current_period_end")).ok()?.timestamp();
+    (!start.is_empty()).then(|| Period { customer: text("customer_id"), start, end })
+}
+
+/// Asks Polar for a subscription's current period.
+pub async fn period(subscription: &str) -> Result<Period> {
+    let answer = call(reqwest::Method::GET, &format!("/subscriptions/{subscription}"), None).await?;
+    period_of(&answer).context("Polar gave no current period for the subscription")
+}
+
+/// The hosting usage event: `mailboxes` more for the customer's current period.
+/// `external_id` makes a repeat harmless: Polar skips an event it already has.
+pub fn usage_event(customer: &str, external_id: &str, mailboxes: i64) -> Value {
+    json!({ "events": [{
+        "name": HOSTING_EVENT,
+        "customer_id": customer,
+        "external_id": external_id,
+        "metadata": { HOSTING_PROPERTY: mailboxes },
+    }]})
+}
+
+/// Sends usage to Polar's meter.
+pub async fn ingest(customer: &str, external_id: &str, mailboxes: i64) -> Result<()> {
+    call(reqwest::Method::POST, "/events/ingest", Some(usage_event(customer, external_id, mailboxes))).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hosting_subscription_starts_without_waiting_for_money() {
+        let event = json!({"type": "subscription.active", "data": {
+            "id": "sub_9", "status": "active", "customer_id": "cus_9",
+            "customer": {"id": "cus_9", "email": "ops@host.test", "name": "Host Ltd"},
+            "product": {"id": "prod_h", "metadata": {"mailrust_plan": "hosting", "mailrust_interval": "month", "mailrust_boxes": "metered"}}
+        }});
+        let started = started_of(&event).unwrap();
+        assert_eq!((started.order.as_str(), started.subscription.as_str(), started.customer.as_str()), ("start-sub_9", "sub_9", "cus_9"));
+        assert_eq!((started.product.plan.as_str(), started.product.boxes, started.product.days()), ("hosting", 0, 31));
+        let mut other = event.clone();
+        other["data"]["product"]["metadata"]["mailrust_plan"] = json!("business");
+        assert_eq!(started_of(&other), None, "only the hosting plan starts this way");
+        let mut waiting = event.clone();
+        waiting["data"]["status"] = json!("incomplete");
+        assert_eq!(started_of(&waiting), None, "not before it is active");
+    }
+
+    #[test]
+    fn the_period_and_the_usage_event_have_polar_shapes() {
+        let period = period_of(&json!({"customer_id": "cus_9", "current_period_start": "2026-12-14T10:00:00Z",
+                                       "current_period_end": "2027-01-14T10:00:00Z"})).unwrap();
+        assert_eq!(period.customer, "cus_9");
+        assert_eq!(period.start, "2026-12-14T10:00:00Z");
+        assert_eq!(period.end, 1_799_920_800);
+        assert_eq!(period_of(&json!({"current_period_start": "2026-12-14T10:00:00Z"})), None);
+        let event = usage_event("cus_9", "sub_9:2026-12-14:12", 5);
+        assert_eq!(event["events"][0]["name"], "mailrust_hosting");
+        assert_eq!(event["events"][0]["customer_id"], "cus_9");
+        assert_eq!(event["events"][0]["external_id"], "sub_9:2026-12-14:12");
+        assert_eq!(event["events"][0]["metadata"]["mailboxes"], 5);
+    }
 
     #[test]
     fn a_subscription_with_other_units_is_a_resize_only_while_active() {
@@ -419,6 +557,7 @@ mod tests {
         let paid = paid_of(&event).unwrap();
         assert_eq!((paid.order.as_str(), paid.subscription.as_str(), paid.customer.as_str()), ("ord_1", "sub_1", "cus_1"));
         assert_eq!((paid.name.as_str(), paid.email.as_str()), ("Acme Ltd", "jane@acme.test"));
+        assert_eq!(paid.reason, "");
         assert_eq!((paid.product.plan.as_str(), paid.product.boxes, paid.product.days()), ("team", 10, 365));
         let foreign = json!({"type": "order.paid", "data": {"id": "ord_2", "customer": {"email": "x@y.test"}, "product": {"id": "p", "metadata": {}}}});
         assert_eq!(paid_of(&foreign), None, "not our product");

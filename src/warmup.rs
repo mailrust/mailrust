@@ -168,10 +168,12 @@ async fn send_one(store: &Store, key: &MasterKey, from: &Account, to: &Account, 
 
     let config = crate::mailops::smtp_config(store, key, from)?;
 
+    anyhow::ensure!(crate::hosting::may_send(store, from.id), "the mailbox used up its emails for today");
     // The log entry comes before sending: the email may arrive faster than
     // we return from this function, and the other side must recognise it.
     store.log_warmup(from.id, to.id, &token)?;
     crate::smtp::send_raw(&config, &from.email, &[to.email.clone()], &raw).await?;
+    crate::hosting::spent(store, from.id, 1);
 
     tracing::debug!("warm-up: {} → {}", from.email, to.email);
     Ok(())
@@ -384,7 +386,10 @@ async fn reply(store: &Store, key: &MasterKey, from: &Account, raw: &[u8], token
     )?;
 
     let config = crate::mailops::smtp_config(store, key, from)?;
-    crate::smtp::send_raw(&config, &from.email, &[to], &raw).await
+    anyhow::ensure!(crate::hosting::may_send(store, from.id), "the mailbox used up its emails for today");
+    crate::smtp::send_raw(&config, &from.email, &[to], &raw).await?;
+    crate::hosting::spent(store, from.id, 1);
+    Ok(())
 }
 
 /// Feeds an email to the spam filter as "not spam".

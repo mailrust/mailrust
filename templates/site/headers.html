@@ -1,0 +1,87 @@
+{# SPDX-License-Identifier: AGPL-3.0-only #}
+{# ═══ The answer of the email header analyzer (/tools/email-header-analyzer) ══════════
+   Under the first frame, once headers were pasted. `check` is { pasted, error, analysis };
+   `analysis` is `headers::Analysis`. The verdicts first, worst first; then the route the
+   email took, oldest server first, with the time each one held it; then the authentication
+   results and the headers people look for. Words: `headers` by verdict code, `headers_*`. #}
+{% set a = check.analysis %}
+<section class="frame section check" id="result" aria-labelledby="result-title">
+  {{ p.crosses() }}
+  <div class="wrap">
+    <p class="kicker"><span class="kicker__n">00</span><span>{{ w.checkup_kicker }}</span></p>
+    {% if not a %}
+    <h2 class="check__domain" id="result-title">{{ w.headers_title }}</h2>
+    <p class="check__error">{{ w.checkup_err[check.error] }}</p>
+    {% else %}
+    <div class="check__top">
+      <h2 class="check__domain" id="result-title">{{ w.headers_title }}</h2>
+      <p class="check__tally">
+        <span class="check__count check__count--bad"><b>{{ a.counts[2] }}</b> {{ w.checkup_tally[2] }}</span>
+        <span class="check__count check__count--warn"><b>{{ a.counts[1] }}</b> {{ w.checkup_tally[1] }}</span>
+        <span class="check__count check__count--ok"><b>{{ a.counts[0] }}</b> {{ w.checkup_tally[0] }}</span>
+      </p>
+    </div>
+
+    <ul class="verdicts">
+      {% for f in a.findings %}
+      {% set t = w.headers[f.code] %}
+      <li class="verdict verdict--{{ f.level }}">
+        <span class="verdict__mark" aria-hidden="true"></span>
+        <span class="verdict__level">{{ w.checkup_levels[f.level] }}</span>
+        <strong class="verdict__title">{{ t[0] | replace("{value}", f.value) }}</strong>
+        <span class="verdict__text">{{ t[1] | replace("{value}", f.value) }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% if a.hops %}
+    <div class="records">
+      <div class="record record--wide">
+        <h3 class="record__name">{{ w.headers_parts.route }}{% if a.total_text %}<span class="record__aside">{{ w.headers_total | replace("{value}", a.total_text) }}</span>{% endif %}</h3>
+        <div class="record__scroll" role="region" aria-label="{{ w.headers_parts.route }}" tabindex="0">
+          <table class="record__table">
+            <thead><tr><th scope="col">#</th><th scope="col">{{ w.headers_cols.from }}</th><th scope="col">{{ w.headers_cols.by }}</th><th scope="col">{{ w.headers_cols.with }}</th><th scope="col">{{ w.headers_cols.delay }}</th></tr></thead>
+            <tbody>
+              {% for h in a.hops %}
+              <tr{% if h.delay and h.delay >= 300 %} class="record__slow"{% endif %}>
+                <td>{{ h.n }}</td>
+                <td>{{ h.from or "·" }}{% if h.ip %}<span class="record__sub">{{ h.ip }}</span>{% endif %}</td>
+                <td>{{ h.by or "·" }}</td>
+                <td>{{ h.with or "·" }}</td>
+                <td>{{ h.delay_text or "·" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="records">
+      <div class="record">
+        <h3 class="record__name">{{ w.headers_parts.auth }}</h3>
+        {% if a.auth %}
+        <table class="record__table">
+          <tbody>
+            {% for x in a.auth %}<tr><th scope="row">{{ x.method | upper }}</th><td>{{ x.result }}</td><td>{{ x.about }}</td></tr>{% endfor %}
+            {% for s in a.signatures %}<tr><th scope="row">DKIM d= / s=</th><td>{{ s[0] }}</td><td>{{ s[1] }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.headers_no_auth }}</p>{% endif %}
+      </div>
+      <div class="record">
+        <h3 class="record__name">{{ w.headers_parts.summary }}</h3>
+        {% if a.summary %}
+        <table class="record__table">
+          <tbody>
+            {% for row in a.summary %}<tr><th scope="row">{{ w.headers_names[row[0]] }}</th><td>{{ row[1] }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.checkup_none }}</p>{% endif %}
+      </div>
+    </div>
+    <p class="record__note">{{ w.headers_kept }}</p>
+    {% endif %}
+  </div>
+</section>

@@ -130,7 +130,7 @@ fn halt_words(why: &str, dict: &HashMap<String, String>, key: impl Fn(&str) -> S
             let (bad, sent) = rest.split_once(':').unwrap_or(("?", "?"));
             said.replace("{bad}", bad).replace("{sent}", sent)
         }
-        "no_box" => said,
+        "no_box" | "business" | "mailbox" => said,
         "server" | "down" => format!("{said} {rest}").trim().to_string(),
         _ => String::new(),
     }

@@ -59,12 +59,24 @@
 {% endmacro %}
 
 {# The form of a free check: a plain GET, so the answer has an address and works without
-   scripts. The DKIM check also asks for the selector; empty means the common ones. #}
+   scripts. The DKIM check also asks for the selector; empty means the common ones. The
+   reverse lookup takes an address or a domain. The header analyzer takes pasted text by
+   POST: headers do not belong in an address bar or a server log. #}
 {% macro checkform(tool, check, w) %}
+{% if tool == "headers" %}
+<form class="ask" action="#result" method="post">
+  <label class="ask__field">
+    <span class="ask__name">{{ w.headers_field }}</span>
+    <textarea class="ask__area" name="headers" placeholder="{{ w.headers_placeholder }}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="65536" rows="8" required>{{ check.pasted if check else '' }}</textarea>
+  </label>
+  <button class="btn btn--accent btn--lg ask__go" type="submit">{{ w.headers_go }} <span class="btn__arrow" aria-hidden="true">→</span></button>
+  <span class="frame__caption">{{ w.headers_private }}</span>
+</form>
+{% else %}
 <form class="ask" action="#result" method="get" role="search">
   <label class="ask__field">
-    <span class="ask__name">{{ w.checkup_domain }}</span>
-    <input class="ask__input" name="domain" value="{{ check.domain if check else '' }}" placeholder="{{ w.checkup_placeholder }}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" maxlength="253" required>
+    <span class="ask__name">{{ w.checkup_target if tool == "ptr" else w.checkup_domain }}</span>
+    <input class="ask__input" name="domain" value="{{ check.domain if check else '' }}" placeholder="{{ w.checkup_target_hint if tool == "ptr" else w.checkup_placeholder }}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" maxlength="253" required>
   </label>
   {% if tool == "dkim" %}
   <label class="ask__field">
@@ -75,11 +87,12 @@
   <button class="btn btn--accent btn--lg ask__go" type="submit">{{ w.checkup_go }} <span class="btn__arrow" aria-hidden="true">→</span></button>
   <span class="frame__caption">{{ w.checkup_free }}</span>
 </form>
+{% endif %}
 {% endmacro %}
 
 {# The last frame of a page: a loud mono title and the way in. Without `href` the way in
    is the demo and the install command; with it, one button (hosting: talk to us). #}
-{% macro closing(kicker, lines, w, note=none, href=none, label=none, lead=none) %}
+{% macro closing(kicker, lines, w, note=none, href=none, label=none, lead=none, also_href=none, also_label=none) %}
 <section class="frame closing" aria-labelledby="final-title">
   {{ crosses() }}
   <div>
@@ -91,6 +104,7 @@
     <p class="frame__caption">{{ note or w.final_note }}</p>
     {% if href %}
     <a class="btn btn--accent btn--xl" href="{{ href }}">{{ label }} <span class="btn__arrow" aria-hidden="true">→</span></a>
+    {% if also_href %}<a class="btn btn--ghost" href="{{ also_href }}">{{ also_label }}</a>{% endif %}
     {% else %}
     <a class="btn btn--accent btn--xl" href="{{ w.demo_url }}" data-demo-link>{{ w.hero_demo }} <span class="btn__arrow" aria-hidden="true">→</span></a>
     {{ command(w.install_cmd, w) }}

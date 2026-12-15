@@ -106,6 +106,54 @@ pub fn available() -> Vec<(&'static str, String)> {
 /// Missing keys are filled in from the default language: a translation lagging
 /// a couple of strings behind must not leave holes in the interface.
 pub fn dictionary(locale: &str) -> Dictionary {
+    let plain = plain_dictionary(locale);
+    let Some(brand) = crate::hosting::brand() else {
+        return plain;
+    };
+    // With a host's brand every word is renamed once per language, not on every page.
+    if crate::dev::dir().is_none()
+        && let Ok(cache) = BRANDED.lock()
+        && let Some(done) = cache.as_ref().and_then(|all| all.get(locale))
+    {
+        return done.clone();
+    }
+    let mut dict: Dictionary = if brand.name.is_empty() {
+        plain
+    } else {
+        // The words of the Brand section itself talk about mailrust: "instead of
+        // mailrust", "back to mailrust". Renamed, they would say nothing.
+        plain.into_iter().map(|(key, value)| {
+            let value = if key.starts_with("brand_") { value } else { crate::hosting::rename(&value, &brand.name) };
+            (key, value)
+        }).collect()
+    };
+    // What the page head and the logo need: the dictionary goes to every template,
+    // so this is the one road to all of them.
+    // The keys start with `skin_`, which no dictionary uses: a key of the dictionary
+    // with the same name would be overwritten, or would pass for a brand where there
+    // is none ("brand_logo" is the word "Logo" of the admin console).
+    dict.insert("skin_on".into(), "1".into());
+    dict.insert("skin_css".into(), brand.css());
+    dict.insert("skin_logo".into(), crate::hosting::logo_url(&brand));
+    dict.insert("skin_named".into(), if brand.name.is_empty() { String::new() } else { "1".into() });
+    dict.insert("skin_logo_only".into(), if brand.logo_only && !brand.logo.is_empty() { "1".into() } else { String::new() });
+    if let Ok(mut cache) = BRANDED.lock() {
+        cache.get_or_insert_with(HashMap::new).insert(locale.to_string(), dict.clone());
+    }
+    dict
+}
+
+/// Dictionaries with the host's brand, by language.
+static BRANDED: std::sync::Mutex<Option<HashMap<String, Dictionary>>> = std::sync::Mutex::new(None);
+
+/// The brand changed: the renamed dictionaries are stale.
+pub fn forget_brand() {
+    if let Ok(mut cache) = BRANDED.lock() {
+        *cache = None;
+    }
+}
+
+fn plain_dictionary(locale: &str) -> Dictionary {
     let all = dictionaries();
     let base = all.get(FALLBACK).cloned().unwrap_or_default();
 
@@ -222,6 +270,16 @@ mod tests {
             d.insert("count_messages_many".into(), "messages".into());
         }
         d
+    }
+
+    /// The brand adds its own keys to every dictionary: a word of the same name would
+    /// be lost, or would pass for a brand where there is none.
+    #[test]
+    fn no_word_is_named_like_a_brand_key() {
+        for locale in ["en", "ru"] {
+            let taken: Vec<_> = plain_dictionary(locale).into_keys().filter(|k| k.starts_with("skin_")).collect();
+            assert!(taken.is_empty(), "{locale}: {taken:?}");
+        }
     }
 
     #[test]

@@ -45,7 +45,8 @@
             <a class="btn btn--soft" href="{{ pricing }}" target="_blank" rel="noopener">{{ ui.icon("external") }}<span>{{ t.license_prices }}</span></a>
           </div>
           {% else %}
-          <p class="empty__hint" data-business-ask>{{ t.business_ask }}</p>
+          {# Hosting mode: Business is bought per mailbox from the host. #}
+          <p class="empty__hint" data-business-ask>{% if hosted %}{{ t.business_ask_host }}{% else %}{{ t.business_ask }}{% endif %}</p>
           {% endif %}
         </div>
       </div>

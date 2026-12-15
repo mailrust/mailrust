@@ -241,7 +241,11 @@ pub fn status(store: &Store) -> Status {
 
 fn status_at(store: &Store, now: i64) -> Status {
     let trial = store.global_setting(TRIAL_SETTING).ok().flatten().and_then(|at| at.trim().parse::<i64>().ok());
-    let used = || store.count_active_accounts().unwrap_or(0);
+    // In hosting mode free mail of the host's customers is not counted: the host pays
+    // for its own mailboxes and the customers' ones with Business.
+    let used = || {
+        if crate::hosting::on(store) { store.licensed_mailboxes().unwrap_or(0) } else { store.count_active_accounts().unwrap_or(0) }
+    };
     judge(installed(store), trial, now, used)
 }
 
@@ -332,6 +336,46 @@ pub async fn renew(store: &Store) -> Result<bool> {
         }
         _ => Ok(false),
     }
+}
+
+/// Where a hosting partner's installation reports its usage (`MAILRUST_USAGE_URL`
+/// overrides it, for the test stand).
+pub const USAGE_URL: &str = "https://mailrust.com/license/usage";
+
+/// The plan of a hosting partner's key: billed by use, see `crate::polar`.
+pub const HOSTING_PLAN: &str = "hosting";
+
+/// A hosting partner's key pays for what its installation uses: once an hour it tells
+/// mailrust.com how many mailboxes the license counts (only that number, nothing about
+/// the mailboxes or the mail). mailrust.com bills the highest of the period, and renews
+/// the key only while the installation reports. `true`: reported.
+pub async fn report_usage(store: &Store) -> Result<bool> {
+    let Some(key) = store.global_setting(SETTING)? else { return Ok(false) };
+    let (license, used) = match status(store) {
+        Status::Active { license, used } | Status::Grace { license, used, .. } => (license, used),
+        _ => return Ok(false),
+    };
+    if license.plan != HOSTING_PLAN {
+        return Ok(false);
+    }
+    let url = std::env::var("MAILRUST_USAGE_URL").ok().filter(|url| !url.trim().is_empty()).unwrap_or_else(|| USAGE_URL.to_string());
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent(concat!("mailrust/", env!("CARGO_PKG_VERSION")))
+        .build()?;
+    let body: String = form_urlencoded::Serializer::new(String::new())
+        .append_pair("key", &key)
+        .append_pair("mailboxes", &used.to_string())
+        .finish();
+    let response = client
+        .post(url.trim())
+        .header("content-type", "application/x-www-form-urlencoded")
+        .body(body)
+        .send()
+        .await
+        .context("mailrust.com did not answer")?;
+    anyhow::ensure!(response.status().is_success(), "mailrust.com answered {}", response.status());
+    Ok(true)
 }
 
 /// The module of tools for writing to strangers; see `License::off`.

@@ -466,6 +466,34 @@ summary::-webkit-details-marker {
   margin-bottom: 0.02em;
 }
 
+/* The brand form shows the logo as it is now, at the height it has in the rail. */
+.brand-preview {
+  display: block;
+  width: auto;
+  max-width: 12rem;
+  height: 32px;
+  object-fit: contain;
+  /* An SVG without its own width gets a wide box: the picture stays at its start. */
+  object-position: left center;
+}
+
+/* A host's own logo in place of the mark: the same height as the word next to it,
+   a wide logo keeps its proportions. */
+.brand__logo {
+  flex: none;
+  width: auto;
+  max-width: 8em;
+  height: 1.2em;
+  object-fit: contain;
+  object-position: left center;
+}
+
+/* The name is drawn in the logo: it stands alone and a little larger. */
+.brand__logo--alone {
+  max-width: 10em;
+  height: 1.6em;
+}
+
 
 /* ── BUTTON ───────────────────────────────────────────────────────── *
    One for the product. Three independent axes:
@@ -2092,6 +2120,7 @@ details[open] > [data-tip]::after {
   line-height: 1.45;
   color: var(--ink-muted);
 }
+.rail__demo-version { display: block; margin-top: var(--sp-1); font-family: var(--font-mono); }
 
 
 /* ── Empty state ──────────────────────────────────────────────────── */
@@ -5458,6 +5487,10 @@ details[open] > [data-tip]::after {
 .table--adminboxes { --cols: minmax(0, 3fr) minmax(0, 2fr) auto auto; }
 /* People: name, marks, last sign-in, sessions. */
 .table--adminpeople { --cols: minmax(0, 2fr) auto minmax(0, 2fr) auto; }
+/* A host's customers: domain, mailboxes, with Business, active this month. */
+.table--spaces { --cols: minmax(0, 2fr) auto auto auto; }
+/* Domains on their own mail servers: the domain, IMAP, SMTP, remove. */
+.table--servers { --cols: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; }
 /* Action log: when, who, what, on what and from where. */
 .table--audit { --cols: 96px minmax(0, 1fr) auto minmax(0, 3fr) auto; }
 
@@ -8442,8 +8475,14 @@ html:has(> .paper) {
 
   /* Console: a mailbox row, a person and a log entry, in two rows. */
   .table--adminboxes,
+  .table--spaces,
   .table--adminpeople {
     --cols: minmax(0, 1fr) auto;
+  }
+
+  /* A domain on its own server: the domain above, IMAP, SMTP and remove in one row under it. */
+  .table--servers {
+    --cols: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
 
   .table--audit {

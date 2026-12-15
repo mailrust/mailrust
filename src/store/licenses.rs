@@ -246,4 +246,132 @@ impl Store {
             Ok(())
         })
     }
+
+    /// The Polar subscription and customer a license was paid by; empty for others.
+    pub fn polar_of(&self, id: &str) -> Result<Option<(String, String)>> {
+        self.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT polar_subscription, polar_customer FROM issued_licenses WHERE id = ?1 AND polar_subscription != ''",
+                    params![id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?)
+        })
+    }
+
+    /// What a metered subscription already sent to Polar in its current period.
+    pub fn metered(&self, subscription: &str) -> Result<Option<Metered>> {
+        self.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT subscription, customer, period_start, period_end, sent, reported, reported_at FROM polar_metered WHERE subscription = ?1",
+                    params![subscription],
+                    |row| {
+                        Ok(Metered {
+                            subscription: row.get(0)?,
+                            customer: row.get(1)?,
+                            period_start: row.get(2)?,
+                            period_end: row.get(3)?,
+                            sent: row.get(4)?,
+                            reported: row.get(5)?,
+                            reported_at: row.get(6)?,
+                        })
+                    },
+                )
+                .optional()?)
+        })
+    }
+
+    /// The subscription's current period, as Polar says. A new period starts from zero:
+    /// its bill is its own peak.
+    pub fn set_metered_period(&self, subscription: &str, customer: &str, start: &str, end: i64) -> Result<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO polar_metered (subscription, customer, period_start, period_end) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (subscription) DO UPDATE SET
+                   customer = excluded.customer,
+                   sent = CASE WHEN polar_metered.period_start = excluded.period_start THEN polar_metered.sent ELSE 0 END,
+                   period_start = excluded.period_start,
+                   period_end = excluded.period_end",
+                params![subscription, customer, start, end],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The installation reported how many mailboxes its license counts now.
+    pub fn note_metered_report(&self, subscription: &str, mailboxes: i64, at: i64) -> Result<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE polar_metered SET reported = ?2, reported_at = ?3 WHERE subscription = ?1",
+                params![subscription, mailboxes, at],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Polar now has this many mailboxes for the period.
+    pub fn set_metered_sent(&self, subscription: &str, period_start: &str, sent: i64) -> Result<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE polar_metered SET sent = max(sent, ?3) WHERE subscription = ?1 AND period_start = ?2",
+                params![subscription, period_start, sent],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+/// A metered subscription on the seller's side; see `schema_070_hosting.sql`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Metered {
+    pub subscription: String,
+    pub customer: String,
+    pub period_start: String,
+    /// When the period ends (seconds); after it Polar is asked for the new one.
+    pub period_end: i64,
+    pub sent: i64,
+    pub reported: i64,
+    pub reported_at: Option<i64>,
+}
+
+/// How many mailboxes to add to the period's meter for a report: what the peak grew by.
+/// The meter sums what we send, so the period's bill is its highest report.
+pub fn metered_growth(sent: i64, reported: i64) -> Option<i64> {
+    (reported > sent).then(|| reported - sent)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_higher_peak_goes_to_the_meter() {
+        assert_eq!(metered_growth(0, 12), Some(12));
+        assert_eq!(metered_growth(12, 15), Some(3));
+        assert_eq!(metered_growth(15, 15), None);
+        assert_eq!(metered_growth(15, 9), None);
+        assert_eq!(metered_growth(0, 0), None);
+    }
+
+    #[test]
+    fn a_new_period_starts_from_zero_and_the_same_keeps_what_was_sent() {
+        let store = Store::open_in_memory().unwrap();
+        store.set_metered_period("sub_1", "cus_1", "2026-12-01", 100).unwrap();
+        store.set_metered_sent("sub_1", "2026-12-01", 40).unwrap();
+        store.set_metered_sent("sub_1", "2026-12-01", 30).unwrap();
+        assert_eq!(store.metered("sub_1").unwrap().unwrap().sent, 40, "sent never goes down");
+        store.set_metered_period("sub_1", "cus_1", "2026-12-01", 100).unwrap();
+        assert_eq!(store.metered("sub_1").unwrap().unwrap().sent, 40, "the same period keeps it");
+        store.set_metered_sent("sub_1", "2026-11-01", 90).unwrap();
+        assert_eq!(store.metered("sub_1").unwrap().unwrap().sent, 40, "a stale period does not write");
+        store.set_metered_period("sub_1", "cus_1", "2027-01-01", 200).unwrap();
+        let row = store.metered("sub_1").unwrap().unwrap();
+        assert_eq!((row.sent, row.period_start.as_str(), row.period_end), (0, "2027-01-01", 200));
+        store.note_metered_report("sub_1", 7, 150).unwrap();
+        let row = store.metered("sub_1").unwrap().unwrap();
+        assert_eq!((row.reported, row.reported_at), (7, Some(150)));
+        assert!(store.metered("sub_2").unwrap().is_none());
+    }
 }

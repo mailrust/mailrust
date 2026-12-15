@@ -130,7 +130,7 @@ impl Composer {
             .flat_map(|line| smtp::parse_addresses(line))
             .collect();
         let mut names: std::collections::BTreeMap<String, String> =
-            state.store.shared_names(&emails).unwrap_or_default().into_iter().collect();
+            state.store.shared_names(&user.space, &emails).unwrap_or_default().into_iter().collect();
         names.extend(state.store.contact_names(user.id, &emails).unwrap_or_default());
         self.names = if names.is_empty() {
             String::new()

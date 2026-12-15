@@ -35,6 +35,8 @@
         <a class="toc__item" href="#overview">{{ t.admin_overview }}</a>
         <a class="toc__item" href="#license">{{ t.license_title }}</a>
         <a class="toc__item" href="#address">{{ t.admin_address }}</a>
+        <a class="toc__item" href="#hosting">{{ t.hosting_title }}</a>
+        <a class="toc__item" href="#brand">{{ t.brand_title }}</a>
         <a class="toc__item" href="#boxes">{{ t.admin_boxes }}</a>
         <a class="toc__item" href="#people">{{ t.people_title }}</a>
         <a class="toc__item" href="#journal">{{ t.admin_journal }}</a>
@@ -200,6 +202,165 @@
                       data-confirm="{{ t.admin_address_confirm }}" data-confirm-yes="{{ t.access_save }}">{{ t.access_save }}</button>
             </div>
             {% endif %}
+          </form>
+        {% endcall %}
+
+        {# ══ Hosting ═══════════════════════════════════════════════════════
+           mailrust in front of a host's mail server: customers sign in with their
+           mailbox and its password, each domain is a space of its own, Business
+           is a switch per mailbox. See src/hosting.rs. #}
+        {% call section("hosting", t.hosting_title, t.hosting_hint) %}
+          <form class="form" method="post" action="/admin/hosting" data-admin-hosting>
+            {{ ui.switch("on", "1", t.hosting_on, hosting.on) }}
+            <p class="card__hint">{{ t.hosting_on_hint }}</p>
+            <h3 class="section__sub">{{ t.hosting_imap }}</h3>
+            <div class="form__row">
+              {{ ui.field(t.hosting_host, "imap_host", hosting.imap_host, "text", "mail.example.net", "", false, false, "off") }}
+              {{ ui.field(t.hosting_port, "imap_port", hosting.imap_port, "number", "", "", false, true, "off", false, "", 'min="1" max="65535"') }}
+              <div class="field field--narrow">
+                <span class="field__label">{{ t.hosting_security }}</span>
+                {{ ui.pick("imap_security", hosting.securities, hosting.imap_security) }}
+              </div>
+            </div>
+            <h3 class="section__sub">{{ t.hosting_smtp }}</h3>
+            <div class="form__row">
+              {{ ui.field(t.hosting_host, "smtp_host", hosting.smtp_host, "text", "mail.example.net", "", false, false, "off") }}
+              {{ ui.field(t.hosting_port, "smtp_port", hosting.smtp_port, "number", "", "", false, true, "off", false, "", 'min="1" max="65535"') }}
+              <div class="field field--narrow">
+                <span class="field__label">{{ t.hosting_security }}</span>
+                {{ ui.pick("smtp_security", hosting.securities, hosting.smtp_security) }}
+              </div>
+            </div>
+            <div class="form__row">
+              {{ ui.field(t.hosting_trust_imap, "imap_trust", hosting.imap_trust, "text", "", t.hosting_trust_hint, false, false, "off", false, "mono") }}
+              {{ ui.field(t.hosting_trust_smtp, "smtp_trust", hosting.smtp_trust, "text", "", "", false, false, "off", false, "mono") }}
+            </div>
+            {{ ui.field(t.hosting_domains, "domains", hosting.domains, "text", "example.com, example.org", t.hosting_domains_hint, false, false, "off") }}
+            {{ ui.switch("business_default", "1", t.hosting_business_default, hosting.business_default) }}
+            <p class="card__hint">{{ t.hosting_business_default_hint }}</p>
+            {{ ui.field(t.hosting_send_limit, "send_limit", hosting.send_limit, "number", "", t.hosting_send_limit_hint, false, true, "off", false, "", 'min="0"') }}
+            <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.access_save }}</button></div>
+          </form>
+
+          {# Domains on other servers of the host: one mailrust for all of them. #}
+          <h3 class="section__sub" id="hosting-servers">{{ t.hosting_servers }}</h3>
+          <p class="section__hint">{{ t.hosting_servers_hint }}</p>
+          {% if hosting.servers %}
+          <div class="table table--servers table--stack" data-hosting-servers>
+            {% for server in hosting.servers %}
+            <div class="table__row" data-hosting-server="{{ server.domain }}">
+              <span class="table__cell table__cell--main truncate">{{ server.domain }}</span>
+              <span class="table__cell table__cell--meta mono truncate">{{ server.imap }}</span>
+              <span class="table__cell table__cell--meta mono truncate">{{ server.smtp }}</span>
+              <form class="table__cell table__cell--acts" method="post" action="/admin/hosting">
+                <input type="hidden" name="action" value="server_drop">
+                <input type="hidden" name="srv_domain" value="{{ server.domain }}">
+                {{ ui.icon_button("trash", t.hosting_server_drop, "", "btn--sm btn--danger", "right") }}
+              </form>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          <details class="fold">
+            <summary class="fold__head">{{ ui.icon("chevron-right") }}<span>{{ t.hosting_server_add }}</span></summary>
+            <div class="fold__body">
+              <form class="form" method="post" action="/admin/hosting" data-hosting-server-add>
+                <input type="hidden" name="action" value="server">
+                {{ ui.field(t.hosting_server_domain, "srv_domain", "", "text", "example.com", "", false, false, "off") }}
+                <div class="form__row">
+                  {{ ui.field(t.hosting_imap, "srv_imap_host", "", "text", "mail2.example.net", "", false, false, "off") }}
+                  {{ ui.field(t.hosting_port, "srv_imap_port", 993, "number", "", "", false, true, "off", false, "", 'min="1" max="65535"') }}
+                  <div class="field field--narrow">
+                    <span class="field__label">{{ t.hosting_security }}</span>
+                    {{ ui.pick("srv_imap_security", hosting.securities, "tls") }}
+                  </div>
+                </div>
+                <div class="form__row">
+                  {{ ui.field(t.hosting_smtp, "srv_smtp_host", "", "text", "mail2.example.net", "", false, false, "off") }}
+                  {{ ui.field(t.hosting_port, "srv_smtp_port", 465, "number", "", "", false, true, "off", false, "", 'min="1" max="65535"') }}
+                  <div class="field field--narrow">
+                    <span class="field__label">{{ t.hosting_security }}</span>
+                    {{ ui.pick("srv_smtp_security", hosting.securities, "tls") }}
+                  </div>
+                </div>
+                <div class="form__row">
+                  {{ ui.field(t.hosting_trust_imap, "srv_imap_trust", "", "text", "", t.hosting_trust_hint, false, false, "off", false, "mono") }}
+                  {{ ui.field(t.hosting_trust_smtp, "srv_smtp_trust", "", "text", "", "", false, false, "off", false, "mono") }}
+                </div>
+                <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.hosting_server_save }}</button></div>
+              </form>
+            </div>
+          </details>
+
+          <h3 class="section__sub">{{ t.hosting_key_title }}</h3>
+          {% if not hosting.licensed %}{{ ui.notice(t.hosting_needs_license, "warn") }}{% endif %}
+          <p class="section__hint">{{ t.hosting_key_hint }} <code class="mono" data-admin-hosting-api>{{ hosting.api }}</code></p>
+          {% if hosting.fresh %}
+          {{ ui.notice(t.hosting_key_once, "warn", "key") }}
+          <div class="copyline" data-hosting-fresh>
+            <code class="mono truncate" data-copy-source>{{ hosting.fresh }}</code>
+            <button class="btn btn--sm btn--outline" type="button" data-copy data-copied="{{ t.mailing_copied }}">{{ ui.icon("copy") }}<span>{{ t.mailing_copy }}</span></button>
+          </div>
+          {% endif %}
+          <form class="cluster gap-2" method="post" action="/admin/hosting">
+            {% if hosting.key %}
+            <button class="btn btn--outline" type="submit" name="action" value="key"
+                    data-confirm="{{ t.hosting_key_remake_confirm }}" data-confirm-yes="{{ t.hosting_key_remake }}">{{ ui.icon("key") }}<span>{{ t.hosting_key_remake }}</span></button>
+            <button class="btn btn--danger" type="submit" name="action" value="drop_key"
+                    data-confirm="{{ t.hosting_key_drop_confirm }}" data-confirm-yes="{{ t.hosting_key_drop }}">{{ t.hosting_key_drop }}</button>
+            {% else %}
+            <button class="btn btn--outline" type="submit" name="action" value="key" data-hosting-key-make>{{ ui.icon("key") }}<span>{{ t.hosting_key_make }}</span></button>
+            {% endif %}
+          </form>
+
+          <h3 class="section__sub">{{ t.hosting_customers }}</h3>
+          {% if hosting.spaces %}
+          <p class="section__hint" data-hosting-totals>{{ t.hosting_totals | replace("{customers}", hosting.customers) | replace("{mailboxes}", hosting.mailboxes) | replace("{paid}", hosting.paid) }}
+            {{ t.hosting_month_peak | replace("{n}", hosting.month_peak) }}</p>
+          <div class="table table--spaces table--stack" data-hosting-spaces>
+            {% for space in hosting.spaces %}
+            <div class="table__row" data-hosting-space="{{ space.domain }}">
+              <span class="table__cell table__cell--main truncate">{{ space.domain }}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap">{{ space.mailboxes }} {{ t.hosting_col_mailboxes }}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap">{{ space.business }} {{ t.hosting_col_business }}</span>
+              <span class="table__cell table__cell--meta table__cell--num nowrap">{{ space.active }} {{ t.hosting_col_active }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          {{ ui.empty(t.hosting_customers_none, "", "", true) }}
+          {% endif %}
+        {% endcall %}
+
+        {# ══ Brand ═════════════════════════════════════════════════════════
+           The host's name, colour and logo instead of mailrust's, on every screen
+           and in the emails mailrust writes itself. In force in hosting mode with
+           an active license. #}
+        {% call section("brand", t.brand_title, t.brand_hint) %}
+          {% if hosting.brand_idle %}{{ ui.notice(t.brand_idle, "warn") }}{% endif %}
+          <form class="form" method="post" action="/admin/brand" enctype="multipart/form-data" data-admin-brand>
+            <div class="form__row">
+              {{ ui.field(t.brand_name, "name", hosting.brand_name, "text", "HostMail", t.brand_name_hint, false, false, "off", false, "", 'maxlength="40"') }}
+              {{ ui.field(t.brand_accent, "accent", hosting.brand_accent, "text", "#d6f24b", t.brand_accent_hint, false, true, "off", false, "mono", 'maxlength="7"') }}
+            </div>
+            <div class="field">
+              <span class="field__label">{{ t.brand_logo }}</span>
+              {% if hosting.brand_logo %}<img class="brand-preview" src="{{ hosting.brand_logo }}" alt="" data-brand-preview>{% endif %}
+              {{ ui.file_pick("logo", t.brand_logo_pick, "image/png,image/jpeg,image/webp,image/svg+xml") }}
+              <span class="field__hint">{{ t.brand_logo_hint }}</span>
+            </div>
+            {{ ui.switch("logo_only", "1", t.brand_logo_only, hosting.brand_logo_only) }}
+            <p class="card__hint">{{ t.brand_logo_only_hint }}</p>
+            <div class="form__foot">
+              <button class="btn btn--outline" type="submit">{{ t.access_save }}</button>
+              {% if hosting.brand_logo %}
+              <button class="btn" type="submit" name="action" value="drop_logo">{{ t.brand_logo_drop }}</button>
+              {% endif %}
+              {% if hosting.brand_name or hosting.brand_accent or hosting.brand_logo %}
+              <button class="btn btn--danger" type="submit" name="action" value="reset"
+                      data-confirm="{{ t.brand_reset_confirm }}" data-confirm-yes="{{ t.brand_reset }}">{{ t.brand_reset }}</button>
+              {% endif %}
+            </div>
           </form>
         {% endcall %}
 

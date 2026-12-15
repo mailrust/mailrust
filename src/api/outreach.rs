@@ -130,6 +130,10 @@ fn halt_text(why: &str, dict: &std::collections::HashMap<String, String>) -> Str
             .unwrap_or_default()
             .replace("{bad}", parts.next().unwrap_or("?"))
             .replace("{sent}", parts.next().unwrap_or("?")),
+        // Hosting mode: the host turned Business off for this mailbox.
+        Some("business") => dict.get("outreach_halted_business").cloned().unwrap_or_default(),
+        // Hosting mode: the host's server no longer takes the mailbox password.
+        Some("mailbox") => dict.get("outreach_halted_mailbox").cloned().unwrap_or_default(),
         _ => String::new(),
     }
 }
@@ -585,7 +589,7 @@ fn build(
         outsiders => match (&current, role) {
             (Some(c), Rights::Owner) => {
                 let inside: Vec<i64> = store.campaign_team(c.id)?.iter().map(|mate| mate.user_id).collect();
-                store.list_users()?.into_iter().filter(|u| u.is_active && u.id != user.id && !inside.contains(&u.id)).map(|u| minijinja::context! {
+                store.people_for(user)?.into_iter().filter(|u| u.is_active && u.id != user.id && !inside.contains(&u.id)).map(|u| minijinja::context! {
                     id => u.id,
                     login => u.login,
                 }).collect::<Vec<_>>()

@@ -1,6 +1,6 @@
 [package]
 name = "mailrust"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.97"
 description = "Team email and newsletters on your own server: a fast web mail client with shared inboxes, newsletters and deliverability tools."

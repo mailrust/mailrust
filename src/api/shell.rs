@@ -212,6 +212,8 @@ pub struct Shell {
     pub vendor: bool,
     /// The version mailrust was just updated to, shown to the person once. Empty otherwise.
     pub news: String,
+    /// The running version: the demo shows it under its reminder.
+    pub version: &'static str,
 
     pub accounts: Vec<ShellAccount>,
     pub labels: Vec<ShellLabel>,
@@ -287,7 +289,9 @@ pub fn build(state: &AppState, user: &User, ctx: &PageContext, active: &str) -> 
         broken: accounts.iter().filter(|a| a.broken).count() as i64,
         demo: crate::demo::on(),
         vendor: matches!(user.role, Role::Admin) && crate::license::vendor(),
-        news: crate::update::news_for(store, user.id).unwrap_or_default(),
+        // The demo always runs the latest version and is shared by everyone: no one-time note there.
+        news: if crate::demo::on() { String::new() } else { crate::update::news_for(store, user.id).unwrap_or_default() },
+        version: env!("CARGO_PKG_VERSION"),
 
         user_initial: name
             .chars()

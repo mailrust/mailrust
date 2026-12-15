@@ -23,6 +23,7 @@ mod demo;
 mod licenses;
 mod polar;
 mod export;
+mod hosting;
 pub mod mailing;
 pub mod oauth;
 pub mod once;
@@ -128,7 +129,7 @@ pub fn asset_version() -> String {
 }
 
 /// Page templates: the name and the baked text.
-const TEMPLATES: [(&str, &str); 51] = [
+const TEMPLATES: [(&str, &str); 52] = [
     ("layout.html", include_str!("../../templates/layout.html")),
     ("docs/page.html", include_str!("../../templates/docs/page.html")),
     // The product site is only on mailrust.com; see `www`.
@@ -145,6 +146,7 @@ const TEMPLATES: [(&str, &str); 51] = [
     ("site/plans.html", include_str!("../../templates/site/plans.html")),
     ("site/landing.html", include_str!("../../templates/site/landing.html")),
     ("site/checkup.html", include_str!("../../templates/site/checkup.html")),
+    ("site/headers.html", include_str!("../../templates/site/headers.html")),
     ("site/account.html", include_str!("../../templates/site/account.html")),
     ("brand_mark.html", include_str!("../../templates/brand_mark.html")),
     ("agents.html", include_str!("../../templates/agents.html")),
@@ -529,6 +531,16 @@ pub fn router(
         .route("/api/v1/campaigns", get(v1::campaigns))
         .route("/api/v1/prospects", get(v1::prospect_get).post(v1::prospects_add))
         .route("/api/v1/prospects/state", post(v1::prospect_state))
+        // The hosting API: the host's billing and panel manage customers' mailboxes.
+        .route("/api/hosting/v1/mailboxes", get(hosting::list).post(hosting::add))
+        .route(
+            "/api/hosting/v1/mailboxes/{email}",
+            get(hosting::get).patch(hosting::change).delete(hosting::remove),
+        )
+        .route("/api/hosting/v1/domains", get(hosting::domains))
+        .route("/api/hosting/v1/domains/{domain}", axum::routing::delete(hosting::remove_domain))
+        .route("/api/hosting/v1/domains/{domain}/server", axum::routing::put(hosting::put_server).delete(hosting::drop_server))
+        .route("/api/hosting/v1/usage", get(hosting::usage))
         // Sending and archive uploads go with a separate limit: the common default
         // is two megabytes, and everything bigger was cut off silently.
         .route(
@@ -580,11 +592,18 @@ pub fn router(
         .route("/buy", get(polar::buy))
         .route("/polar/webhook", post(polar::webhook))
         .route("/license/next", post(polar::next))
+        .route("/license/usage", post(polar::usage))
         .route("/trial/key", post(licenses::trial_key))
         .route("/account/billing", get(polar::billing))
         .route("/account/out", post(account::out))
         .route("/account/{token}", get(account::enter))
         .route("/admin/address", post(admin::address))
+        .route("/admin/hosting", post(admin::hosting))
+        .route(
+            "/admin/brand",
+            post(admin::brand).layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024)),
+        )
+        .route("/brand/logo", get(admin::brand_logo))
         .route("/admin/agents", post(admin::agents))
         .route("/admin/files", post(admin::files))
         .route("/admin/audit.csv", get(admin::audit_csv))
@@ -683,7 +702,7 @@ pub fn router(
         .route("/{page}", get(www::inner))
         .route("/alternatives/{page}", get(www::inner))
         .route("/uses/{page}", get(www::inner))
-        .route("/tools/{page}", get(www::tool))
+        .route("/tools/{page}", get(www::tool).post(www::headers_tool))
         .route("/styleguide", get(styleguide))
         // The service worker lies in the root on purpose: the browser lets it
         // wake only pages that lie no deeper than itself.
@@ -979,6 +998,10 @@ async fn index(
     if www::on() {
         return www::page(&state, &jar, "/");
     }
+    // The demo has no sign-in sign: whoever opens its address goes straight into the client.
+    if crate::demo::on() {
+        return Redirect::to("/demo/enter").into_response();
+    }
     let locale = resolve_locale(&jar, &headers, &query);
     let ctx = page_context(locale, &jar);
 
@@ -1157,11 +1180,34 @@ async fn login_submit(
         .unwrap_or("")
         .to_string();
 
-    let verdict = state.store.authenticate(&form.login, &form.password);
-    state
-        .store
-        .note_attempt(&ip, &form.login, matches!(verdict, Ok(Some(_))))
-        .ok();
+    let mut verdict = state.store.authenticate(&form.login, &form.password);
+
+    // Hosting mode: an address that is not a login of ours signs in with its mailbox,
+    // the host's mail server checks the password (see src/hosting.rs).
+    let mut server_down = false;
+    if matches!(verdict, Ok(None)) && form.login.contains('@') && crate::hosting::setup(&state.store).ready() {
+        match crate::hosting::sign_in(&state.store, &state.key, &form.login, &form.password, Some(&ip)).await {
+            Ok(crate::hosting::SignIn::Admitted { user_id, account_id, renewed }) => {
+                // The pool may hold a connection with the old password.
+                if renewed {
+                    state.imap.forget(account_id).await;
+                }
+                verdict = state.store.user_by_id(user_id);
+            }
+            Ok(crate::hosting::SignIn::Refused) => {}
+            Ok(crate::hosting::SignIn::Unreachable) => server_down = true,
+            Err(e) => verdict = Err(e),
+        }
+    }
+
+    // A mail server that did not answer says nothing about the password: such an
+    // attempt does not count towards the lock.
+    if !server_down {
+        state
+            .store
+            .note_attempt(&ip, &form.login, matches!(verdict, Ok(Some(_))))
+            .ok();
+    }
 
     match verdict {
         Ok(Some(user)) => {
@@ -1181,11 +1227,8 @@ async fn login_submit(
             // The log gets the name that knocked: the password does not go there.
             crate::audit::note(&state.store, None, "login_failed", "", &form.login);
             let ctx = page_context(locale, &jar);
-            let message = ctx
-                .dict
-                .get("login_error_wrong")
-                .cloned()
-                .unwrap_or_default();
+            let key = if server_down { "login_error_server" } else { "login_error_wrong" };
+            let message = ctx.dict.get(key).cloned().unwrap_or_default();
             views::render_login(&state, &ctx, Some(&message))
         }
 
@@ -1339,12 +1382,27 @@ async fn service_worker() -> impl IntoResponse {
 }
 
 async fn manifest() -> impl IntoResponse {
+    // A host's brand: the installed app is called by the host's name and carries its logo.
+    let body = match crate::hosting::brand() {
+        Some(brand) => {
+            let mut manifest: serde_json::Value = serde_json::from_str(MANIFEST).unwrap_or_default();
+            if !brand.name.is_empty() {
+                manifest["name"] = brand.name.clone().into();
+                manifest["short_name"] = brand.name.clone().into();
+            }
+            if !brand.logo.is_empty() {
+                manifest["icons"] = serde_json::json!([{ "src": crate::hosting::logo_url(&brand), "sizes": "any", "purpose": "any" }]);
+            }
+            manifest.to_string()
+        }
+        None => MANIFEST.to_string(),
+    };
     (
         [
             (header::CONTENT_TYPE, "application/manifest+json; charset=utf-8"),
             (header::CACHE_CONTROL, "public, max-age=3600"),
         ],
-        MANIFEST,
+        body,
     )
 }
 

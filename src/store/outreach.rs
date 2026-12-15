@@ -590,7 +590,14 @@ impl Store {
         self.with_conn(|conn| {
             let own: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM campaigns WHERE id = ?1 AND user_id = ?2)", params![campaign_id, owner_id], |row| row.get(0))?;
             anyhow::ensure!(own, crate::i18n::told("told_no_campaign"));
-            let alive: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?1 AND is_active = 1)", params![user_id], |row| row.get(0))?;
+            // Only someone from the owner's own space (see src/hosting.rs): a host's customer
+            // cannot let a stranger from another customer in, even by guessing the number.
+            let alive: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM users u WHERE u.id = ?1 AND u.is_active = 1
+                                  AND u.space = (SELECT space FROM users WHERE id = ?2))",
+                params![user_id, owner_id],
+                |row| row.get(0),
+            )?;
             anyhow::ensure!(alive, crate::i18n::told("told_share_nobody"));
             conn.execute(
                 "INSERT INTO campaign_access (campaign_id, user_id, level, created_at) VALUES (?1, ?2, ?3, ?4)

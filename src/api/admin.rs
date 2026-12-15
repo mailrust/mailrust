@@ -47,6 +47,9 @@ pub struct AdminQuery {
     pub saved: Option<String>,
     #[serde(default)]
     pub failed: Option<String>,
+    /// A hosting API key was just made: show it once.
+    #[serde(default)]
+    pub hostkey: Option<String>,
 }
 
 impl AdminQuery {
@@ -331,6 +334,56 @@ fn build(
         // single sign-on and the log show how to turn it on without Business.
         license => license_view(&status, ctx),
         business => status.business(),
+        // Hosting mode: the host's mail server, its customers, its API key and its brand.
+        hosting => {
+            let setup = crate::hosting::setup(store);
+            let brand = crate::hosting::saved_brand(store);
+            let spaces = store.spaces().unwrap_or_default();
+            minijinja::context! {
+                on => setup.on,
+                imap_host => setup.imap_host,
+                imap_port => setup.imap_port,
+                imap_security => setup.imap_security,
+                imap_trust => setup.imap_trust,
+                smtp_host => setup.smtp_host,
+                smtp_port => setup.smtp_port,
+                smtp_security => setup.smtp_security,
+                smtp_trust => setup.smtp_trust,
+                domains => setup.domains.join(", "),
+                business_default => setup.business_default,
+                send_limit => setup.send_limit,
+                servers => setup.servers.iter().map(|x| minijinja::context! {
+                    domain => x.domain.clone(),
+                    imap => format!("{}:{}", x.imap_host, x.imap_port),
+                    smtp => format!("{}:{}", x.smtp_host, x.smtp_port),
+                }).collect::<Vec<_>>(),
+                // The API, the brand and Business come with a license; mail works without.
+                licensed => status.business(),
+                month_peak => store.usage_peak(&crate::hosting::month()).unwrap_or(0),
+                securities => ["tls", "starttls", "none"].iter().map(|value| minijinja::context! {
+                    value => *value,
+                    label => word(&format!("hosting_security_{value}")),
+                }).collect::<Vec<_>>(),
+                key => crate::hosting::api_key_set(store),
+                fresh => query.hostkey.as_ref().and_then(|_| state.shown.take_hosting_key(user.id)).unwrap_or_default(),
+                api => format!("{}/api/hosting/v1", crate::site::base()),
+                customers => spaces.len(),
+                mailboxes => spaces.iter().map(|s| s.mailboxes).sum::<i64>(),
+                paid => spaces.iter().map(|s| s.business).sum::<i64>(),
+                spaces => spaces.iter().take(200).map(|s| minijinja::context! {
+                    domain => s.domain.clone(),
+                    mailboxes => s.mailboxes,
+                    business => s.business,
+                    active => s.active,
+                }).collect::<Vec<_>>(),
+                brand_name => brand.name.clone(),
+                brand_accent => brand.accent.clone(),
+                brand_logo_only => brand.logo_only,
+                brand_logo => if brand.logo.is_empty() { String::new() } else { format!("/brand/logo?v={}", brand.logo) },
+                // A brand is saved but not in force: hosting is off or the license is not active.
+                brand_idle => !brand.empty() && crate::hosting::brand().is_none(),
+            }
+        },
         saved => query.saved.clone().unwrap_or_default(),
         failed => query.failed.clone().unwrap_or_default(),
     })?)
@@ -418,6 +471,8 @@ pub async fn license(State(state): State<AppState>, jar: CookieJar, axum::Form(f
     }
     match crate::license::install(&state.store, &form.key) {
         Ok(Ok(license)) => {
+            // A host's brand comes into force with a license.
+            crate::hosting::refresh(&state.store);
             crate::audit::note(&state.store, Some(&user), "license_set", &license.id, &format!("{} · {}", license.to, license.until));
             Redirect::to("/admin?saved=license_saved#license").into_response()
         }
@@ -683,3 +738,271 @@ mod tests {
         assert!(!AdminQuery::default().impossible());
     }
 }
+
+
+#[derive(Debug, Deserialize)]
+pub struct HostingForm {
+    #[serde(default)]
+    pub action: String,
+    #[serde(default)]
+    pub on: Option<String>,
+    #[serde(default)]
+    pub imap_host: String,
+    #[serde(default, deserialize_with = "super::or_zero")]
+    pub imap_port: i64,
+    #[serde(default)]
+    pub imap_security: String,
+    #[serde(default)]
+    pub imap_trust: String,
+    #[serde(default)]
+    pub smtp_host: String,
+    #[serde(default, deserialize_with = "super::or_zero")]
+    pub smtp_port: i64,
+    #[serde(default)]
+    pub smtp_security: String,
+    #[serde(default)]
+    pub smtp_trust: String,
+    #[serde(default)]
+    pub domains: String,
+    #[serde(default)]
+    pub business_default: Option<String>,
+    /// Emails a day a customer's mailbox may send; empty keeps the saved number.
+    #[serde(default)]
+    pub send_limit: String,
+    /// A domain's own server (`action=server`, `action=server_drop`).
+    #[serde(default)]
+    pub srv_domain: String,
+    #[serde(default)]
+    pub srv_imap_host: String,
+    #[serde(default, deserialize_with = "super::or_zero")]
+    pub srv_imap_port: i64,
+    #[serde(default)]
+    pub srv_imap_security: String,
+    #[serde(default)]
+    pub srv_imap_trust: String,
+    #[serde(default)]
+    pub srv_smtp_host: String,
+    #[serde(default, deserialize_with = "super::or_zero")]
+    pub srv_smtp_port: i64,
+    #[serde(default)]
+    pub srv_smtp_security: String,
+    #[serde(default)]
+    pub srv_smtp_trust: String,
+}
+
+/// Hosting mode: the host's mail server and who may sign in with a mailbox; the API key.
+pub async fn hosting(State(state): State<AppState>, jar: CookieJar, axum::Form(form): axum::Form<HostingForm>) -> Response {
+    let Some(user) = current_user(&state, &jar) else {
+        return Redirect::to("/login").into_response();
+    };
+    if user.role != Role::Admin {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match form.action.as_str() {
+        "key" => {
+            return match crate::hosting::new_api_key(&state.store) {
+                Ok(secret) => {
+                    state.shown.put_hosting_key(user.id, secret);
+                    crate::audit::note(&state.store, Some(&user), "hosting_key", "", "made");
+                    Redirect::to("/admin?hostkey=1&saved=hosting_key_made#hosting").into_response()
+                }
+                Err(e) => {
+                    tracing::warn!("hosting key not made: {e:#}");
+                    Redirect::to("/admin?failed=admin_keep_failed#hosting").into_response()
+                }
+            };
+        }
+        "drop_key" => {
+            if crate::hosting::drop_api_key(&state.store).is_ok() {
+                crate::audit::note(&state.store, Some(&user), "hosting_key", "", "dropped");
+            }
+            return Redirect::to("/admin?saved=hosting_key_dropped#hosting").into_response();
+        }
+        "server" | "server_drop" => return domain_server(&state, &user, form).await,
+        _ => {}
+    }
+    let port = |value: i64, default: u16| u16::try_from(value).ok().filter(|p| *p > 0).unwrap_or(default);
+    let saved = crate::hosting::setup(&state.store);
+    let send_limit = match form.send_limit.trim() {
+        "" => saved.send_limit,
+        text => match text.parse::<i64>() {
+            Ok(n) if n >= 0 => n,
+            _ => return Redirect::to("/admin?failed=hosting_limit_bad#hosting").into_response(),
+        },
+    };
+    let setup = crate::hosting::Setup {
+        on: form.on.as_deref().is_some_and(|v| !v.is_empty()),
+        imap_host: form.imap_host,
+        imap_port: port(form.imap_port, 993),
+        imap_security: form.imap_security,
+        imap_trust: form.imap_trust,
+        smtp_host: form.smtp_host,
+        smtp_port: port(form.smtp_port, 465),
+        smtp_security: form.smtp_security,
+        smtp_trust: form.smtp_trust,
+        domains: vec![form.domains],
+        business_default: form.business_default.as_deref().is_some_and(|v| !v.is_empty()),
+        // Domains with servers of their own are set apart, below the form.
+        servers: saved.servers,
+        send_limit,
+    };
+    let setup = match setup.tidy() {
+        Ok(setup) => setup,
+        Err(e) => return Redirect::to(&format!("/admin?failed={}#hosting", urlencode(&super::explain(&e)))).into_response(),
+    };
+    // Before turning on, the mail server must answer: otherwise every customer would get
+    // "the mail server is not answering" at the sign-in, and nobody would know why.
+    if setup.on {
+        if let Err(e) = crate::hosting::reach(&setup.default_server()).await {
+            tracing::info!("hosting: the mail server did not answer: {e:#}");
+            return Redirect::to("/admin?failed=hosting_unreachable#hosting").into_response();
+        }
+    }
+    match crate::hosting::save(&state.store, &setup) {
+        Ok(moved) => {
+            for account_id in moved {
+                state.imap.forget(account_id).await;
+            }
+            crate::audit::note(&state.store, Some(&user), "hosting_set", &setup.imap_host, if setup.on { "on" } else { "off" });
+            Redirect::to("/admin?saved=hosting_saved#hosting").into_response()
+        }
+        Err(e) => {
+            tracing::warn!("hosting settings not saved: {e:#}");
+            Redirect::to("/admin?failed=admin_keep_failed#hosting").into_response()
+        }
+    }
+}
+
+/// A domain's own mail server: set (it must answer first) or dropped.
+async fn domain_server(state: &AppState, user: &crate::store::users::User, form: HostingForm) -> Response {
+    let mut setup = crate::hosting::setup(&state.store);
+    let domain = form.srv_domain.trim().trim_start_matches('@').to_lowercase();
+    if form.action == "server_drop" {
+        setup.put_server(&domain, None);
+    } else {
+        let port = |value: i64| u16::try_from(value).unwrap_or(0);
+        let server = crate::hosting::Server {
+            domain: domain.clone(),
+            imap_host: form.srv_imap_host,
+            imap_port: port(form.srv_imap_port),
+            imap_security: form.srv_imap_security,
+            imap_trust: form.srv_imap_trust,
+            smtp_host: form.srv_smtp_host,
+            smtp_port: port(form.srv_smtp_port),
+            smtp_security: form.srv_smtp_security,
+            smtp_trust: form.srv_smtp_trust,
+        };
+        let server = match server.tidy() {
+            Ok(server) if !server.domain.is_empty() && !server.imap_host.is_empty() && !server.smtp_host.is_empty() => server,
+            Ok(_) => return Redirect::to("/admin?failed=hosting_server_bad#hosting-servers").into_response(),
+            Err(e) => return Redirect::to(&format!("/admin?failed={}#hosting-servers", urlencode(&super::explain(&e)))).into_response(),
+        };
+        if crate::hosting::reach(&server).await.is_err() {
+            return Redirect::to("/admin?failed=hosting_unreachable#hosting-servers").into_response();
+        }
+        setup.put_server(&domain, Some(server));
+    }
+    match crate::hosting::save(&state.store, &setup) {
+        Ok(moved) => {
+            for account_id in moved {
+                state.imap.forget(account_id).await;
+            }
+            crate::audit::note(&state.store, Some(user), "hosting_set", &domain, if form.action == "server_drop" { "server default" } else { "server" });
+            Redirect::to("/admin?saved=hosting_saved#hosting-servers").into_response()
+        }
+        Err(e) => {
+            tracing::warn!("hosting server not saved: {e:#}");
+            Redirect::to("/admin?failed=admin_keep_failed#hosting-servers").into_response()
+        }
+    }
+}
+
+/// The host's brand: name, accent colour, logo. A form with a file, so it comes as multipart.
+pub async fn brand(State(state): State<AppState>, jar: CookieJar, mut multipart: axum::extract::Multipart) -> Response {
+    let Some(user) = current_user(&state, &jar) else {
+        return Redirect::to("/login").into_response();
+    };
+    if user.role != Role::Admin {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let mut brand = crate::hosting::saved_brand(&state.store);
+    let before_logo = brand.logo.clone();
+    let mut action = String::new();
+    // A switch that is off is not sent at all: the form always comes whole.
+    brand.logo_only = false;
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or("").to_string();
+        if name == "logo" {
+            let Ok(bytes) = field.bytes().await else { continue };
+            if bytes.is_empty() {
+                continue;
+            }
+            if bytes.len() > 512 * 1024 {
+                return Redirect::to("/admin?failed=brand_logo_big#brand").into_response();
+            }
+            match crate::hosting::store_logo(&state.data_dir, &bytes) {
+                Ok(file) => brand.logo = file,
+                Err(_) => return Redirect::to("/admin?failed=brand_logo_bad#brand").into_response(),
+            }
+            continue;
+        }
+        let Ok(text) = field.text().await else { continue };
+        match name.as_str() {
+            "name" => brand.name = text,
+            "accent" => brand.accent = text,
+            "logo_only" => brand.logo_only = !text.is_empty(),
+            "action" => action = text,
+            _ => {}
+        }
+    }
+    if action == "drop_logo" {
+        brand.logo.clear();
+    }
+    if action == "reset" {
+        brand = crate::hosting::Brand::default();
+    }
+    let brand = match brand.tidy() {
+        Ok(brand) => brand,
+        Err(e) => return Redirect::to(&format!("/admin?failed={}#brand", urlencode(&super::explain(&e)))).into_response(),
+    };
+    if let Err(e) = crate::hosting::save_brand(&state.store, &brand) {
+        tracing::warn!("brand not saved: {e:#}");
+        return Redirect::to("/admin?failed=admin_keep_failed#brand").into_response();
+    }
+    // The previous logo is nobody's any more.
+    if before_logo != brand.logo && crate::hosting::safe_logo_name(&before_logo) {
+        std::fs::remove_file(state.data_dir.join("brand").join(&before_logo)).ok();
+    }
+    crate::audit::note(&state.store, Some(&user), "brand_set", &brand.name, &brand.accent);
+    Redirect::to("/admin?saved=brand_saved#brand").into_response()
+}
+
+/// The brand logo. Served to everyone: it is on the sign-in page. SVG goes with a
+/// policy that forbids scripts: a logo opened by its address cannot run anything.
+pub async fn brand_logo(State(state): State<AppState>) -> Response {
+    let brand = crate::hosting::saved_brand(&state.store);
+    if !crate::hosting::safe_logo_name(&brand.logo) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Ok(bytes) = std::fs::read(state.data_dir.join("brand").join(&brand.logo)) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let kind = match brand.logo.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("jpg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("svg") => "image/svg+xml",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, kind),
+            (header::CACHE_CONTROL, "public, max-age=604800"),
+            (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'; sandbox"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+

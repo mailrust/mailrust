@@ -176,6 +176,18 @@ impl Store {
     /// silently retrying forever is worse than telling the truth.
     ///
     /// Returns `true` when we gave up: the email will not leave by itself any more.
+    /// Puts an email back to wait until a moment, without spending an attempt: it did not
+    /// fail, its mailbox used up its emails for the day (hosting mode).
+    pub fn defer_mail(&self, id: i64, until: i64, error: &str) -> Result<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE outbox SET status = 'waiting', send_at = ?1, last_error = ?2, attempts = max(attempts - 1, 0) WHERE id = ?3",
+                params![until, error, id],
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn mark_failed(&self, id: i64, error: &str, retry_in: i64, max_attempts: i64) -> Result<bool> {
         self.with_conn(|conn| {
             let attempts: i64 = conn.query_row(

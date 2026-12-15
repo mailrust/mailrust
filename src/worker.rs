@@ -82,6 +82,44 @@ const IDLE_WINDOW: Duration = Duration::from_secs(20 * 60);
 /// on one's own mail server.
 const IDLE_RETRY: Duration = Duration::from_secs(30);
 
+/// A customer's mailbox in hosting mode keeps a connection open only while someone uses
+/// it: signed in or opened mail within these days, or it has Business. A host with
+/// thousands of mailboxes would otherwise hold thousands of connections to its own
+/// mail server, most of them for people who never come.
+const AWAKE_DAYS: i64 = 14;
+
+/// How often a resting customer mailbox is synced: its mail is fresh enough when the
+/// person comes back, and the sign-in syncs it at once anyway.
+const RESTING_SYNC: i64 = 6 * 3600;
+
+/// The state of the customers' mailboxes; empty outside hosting mode.
+fn hosted_watch(store: &Store) -> HashMap<i64, crate::store::hosting::Watch> {
+    store.hosting_watch(chrono::Utc::now().timestamp() - AWAKE_DAYS * 86_400).unwrap_or_default()
+}
+
+/// A customer mailbox failed to sync: maybe the host's server no longer takes its
+/// password (changed or the mailbox removed in the host's panel). Then mailrust stops
+/// knocking with the old one (the host's fail2ban would ban mailrust for everyone), the
+/// person's sessions close (whoever is in with the old password is out), and what
+/// Business had running pauses. The next sign-in with the new password brings it all back.
+async fn check_refused(store: &Store, key: &MasterKey, pool: &ImapPool, account: &Account) {
+    if crate::hosting::still_taken(store, key, account).await != Some(false) {
+        return;
+    }
+    pool.forget(account.id).await;
+    let why = anyhow::Error::new(crate::i18n::told("told_hosting_refused"));
+    store.set_account_error(account.id, Some(&crate::problem::pack(&why))).ok();
+    match store.mark_refused(account.user_id) {
+        Ok(true) => {
+            let stopped = store.pause_work_of(account.user_id, "mailbox").unwrap_or(0);
+            tracing::info!("hosting: the server refused the password of {}, sessions closed, stopped: {stopped}", account.email);
+            crate::audit::note_system(store, "hosting_mailbox_refused", &account.email, "");
+        }
+        Ok(false) => {}
+        Err(e) => tracing::warn!("hosting: refusal of {} not recorded: {e:#}", account.email),
+    }
+}
+
 /// Waits for new emails in a mailbox and syncs it as soon as they arrive.
 ///
 /// This is what separates "mail appeared at once" from "mail appeared a
@@ -134,6 +172,11 @@ async fn idle_once(
     let Some(mut account) = store.all_accounts()?.into_iter().find(|a| a.id == account_id) else {
         return Ok(Idle::Gone);
     };
+    // A customer mailbox nobody uses, or one whose password the server refused: no
+    // connection held. The list below starts the wait again when it is needed.
+    if hosted_watch(store).get(&account_id).is_some_and(|w| w.refused || !w.awake) {
+        return Ok(Idle::Gone);
+    }
     // The permission was revoked: knocking on the service every half minute with an invalid
     // key is a sure way to get its door closed for a long time.
     if grant_revoked(store, &account) {
@@ -184,7 +227,9 @@ async fn idle_once(
         if !fresh {
             // The wait expired: we ask again, nothing happened.
             // Along the way we check whether the mailbox is still there: there is no point waiting for a disconnected one.
-            if !store.all_accounts()?.iter().any(|a| a.id == account_id) {
+            if !store.all_accounts()?.iter().any(|a| a.id == account_id)
+                || hosted_watch(store).get(&account_id).is_some_and(|w| w.refused || !w.awake)
+            {
                 conn.logout().await.ok();
                 return Ok(Idle::Gone);
             }
@@ -628,6 +673,8 @@ fn business_on(store: &Store) -> bool {
     // 2 means not looked at yet.
     static WAS: AtomicU8 = AtomicU8::new(2);
     let on = crate::license::business(store);
+    // A license running out takes a host's brand away with it, and a new one brings it back.
+    crate::hosting::refresh(store);
     if WAS.swap(on as u8, Ordering::Relaxed) != on as u8 {
         if on {
             tracing::info!("Business is active: campaigns, newsletters and warm-up are running");
@@ -696,7 +743,11 @@ pub fn spawn(store: Store, key: MasterKey, data_dir: PathBuf, pool: ImapPool) {
 
                 match store2.all_accounts() {
                     Ok(accounts) => {
+                        let hosted = hosted_watch(&store2);
                         for account in accounts {
+                            if hosted.get(&account.id).is_some_and(|w| w.refused || !w.awake) {
+                                continue;
+                            }
                             let fresh = watched
                                 .lock()
                                 .map(|mut set| set.insert(account.id))
@@ -1150,8 +1201,17 @@ async fn send_pass(store: &Store, key: &MasterKey, data_dir: &PathBuf, pool: &Im
             continue;
         };
 
+        // Hosting mode: a customer's mailbox that used up its emails for the day waits
+        // until tomorrow; the email is not lost and no attempt is spent.
+        if !crate::hosting::may_send(store, account.id) {
+            let why = anyhow::Error::new(crate::i18n::told("told_hosting_limit"));
+            store.defer_mail(mail.id, crate::hosting::tomorrow(), &crate::problem::pack(&why))?;
+            continue;
+        }
+
         match deliver(store, key, data_dir, pool, account, &mail).await {
             Ok(()) => {
+                crate::hosting::spent(store, account.id, mail.recipients.len());
                 tracing::info!(
                     "email '{}' sent from {} to {}",
                     mail.subject,
@@ -1388,7 +1448,34 @@ async fn pass(store: &Store, key: &MasterKey, data_dir: &PathBuf, pool: &ImapPoo
         }
     }
 
+    // Hosting mode: what the host is billed for is written down once an hour.
+    static NOTED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+    let now = chrono::Utc::now().timestamp();
+    if now - NOTED.load(std::sync::atomic::Ordering::Relaxed) >= 3600 {
+        NOTED.store(now, std::sync::atomic::Ordering::Relaxed);
+        crate::hosting::note_usage(store);
+        // A hosting partner's key reports usage; in its own task, not to hold up the mail.
+        let reporter = store.clone();
+        tokio::spawn(async move {
+            if let Err(e) = crate::license::report_usage(&reporter).await {
+                tracing::warn!("license: usage not reported: {e:#}");
+            }
+        });
+    }
+
+    let hosted = hosted_watch(store);
     for account in store.all_accounts()? {
+        if let Some(watch) = hosted.get(&account.id) {
+            // The server refused its password: knocking with it again would get mailrust
+            // banned by the host's fail2ban. The person's next sign-in brings it back.
+            if watch.refused {
+                continue;
+            }
+            // Nobody uses it lately: synced now and then, not every minute.
+            if !watch.awake && account.last_sync_at.is_some_and(|at| now - at < RESTING_SYNC) {
+                continue;
+            }
+        }
         // The service's permission was revoked: the server will answer "not letting you in", and instead of
         // its words the mailbox says its own: "sign in again".
         if grant_revoked(store, &account) {
@@ -1403,6 +1490,9 @@ async fn pass(store: &Store, key: &MasterKey, data_dir: &PathBuf, pool: &ImapPoo
             // Packed: on screen it unfolds in the language of whoever
             // opens the settings; see `problem`.
             store.set_account_error(account.id, Some(&crate::problem::pack(&e))).ok();
+            if hosted.contains_key(&account.id) {
+                check_refused(store, key, pool, &account).await;
+            }
         } else {
             store.set_account_error(account.id, None).ok();
         }

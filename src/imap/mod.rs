@@ -41,6 +41,10 @@ pub struct ImapConfig {
     /// Sign-in by permission (`XOAUTH2`), not by password: that is how Gmail and
     /// Microsoft 365 let in. See `oauth.rs`.
     pub bearer: bool,
+    /// The address of the person at the screen, told to the server before signing in
+    /// (`ID`, `x-originating-ip`). A Dovecot that trusts mailrust then counts failed
+    /// sign-ins against that person, not against mailrust. See `hosting::sign_in`.
+    pub origin: Option<String>,
 }
 
 impl ImapConfig {
@@ -54,7 +58,14 @@ impl ImapConfig {
             password: password.into(),
             trust: tls::TrustPolicy::Strict,
             bearer: false,
+            origin: None,
         }
+    }
+
+    /// Only a real IP address goes into the command: it is written into the line as is.
+    pub fn with_origin(mut self, origin: Option<&str>) -> Self {
+        self.origin = origin.and_then(|ip| ip.trim().parse::<std::net::IpAddr>().ok()).map(|ip| ip.to_string());
+        self
     }
 
     pub fn with_bearer(mut self, bearer: bool) -> Self {
@@ -204,6 +215,7 @@ pub async fn observe(host: &str, port: u16, security: Security) -> Result<Option
         password: String::new(),
         trust: tls::TrustPolicy::Observe,
         bearer: false,
+        origin: None,
     };
 
     let (_client, seen) = in_time(OPEN_TIMEOUT, open(&config)).await?;
@@ -281,7 +293,15 @@ impl ImapConnection {
         in_time(LOGIN_TIMEOUT, Self::login(client, config)).await
     }
 
-    async fn login(client: async_imap::Client<BoxedStream>, config: &ImapConfig) -> Result<Self> {
+    async fn login(mut client: async_imap::Client<BoxedStream>, config: &ImapConfig) -> Result<Self> {
+        // Who is really signing in. A server without `ID`, or one that does not trust us,
+        // answers BAD or ignores it: the sign-in goes on either way.
+        if let Some(ip) = &config.origin {
+            let line = format!("ID (\"name\" \"mailrust\" \"x-originating-ip\" \"{ip}\")");
+            if let Err(e) = client.run_command_and_check_ok(&line, None).await {
+                tracing::debug!("the server did not take ID: {e:#}");
+            }
+        }
         let entered = if config.bearer {
             client.authenticate("XOAUTH2", Grant::new(&config.user, &config.password)).await
         } else {

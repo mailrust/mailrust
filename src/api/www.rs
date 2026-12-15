@@ -28,7 +28,7 @@ const COMPOSE: &str = include_str!("../../docker/compose.yaml");
 
 /// Product screens for the site (`static/shots`, 1600×1000 WebP in both themes): the
 /// product as it is, taken from the public demo, so no one's real mail is in them.
-const SHOTS: [(&str, &[u8]); 16] = [
+const SHOTS: [(&str, &[u8]); 112] = [
     ("mail-light", include_bytes!("../../static/shots/mail-light.webp")),
     ("mail-dark", include_bytes!("../../static/shots/mail-dark.webp")),
     ("today-light", include_bytes!("../../static/shots/today-light.webp")),
@@ -45,6 +45,102 @@ const SHOTS: [(&str, &[u8]); 16] = [
     ("delivery-dark", include_bytes!("../../static/shots/delivery-dark.webp")),
     ("stats-light", include_bytes!("../../static/shots/stats-light.webp")),
     ("stats-dark", include_bytes!("../../static/shots/stats-dark.webp")),
+    ("agent-connect-dark", include_bytes!("../../static/shots/agent-connect-dark.webp")),
+    ("agent-connect-light", include_bytes!("../../static/shots/agent-connect-light.webp")),
+    ("agent-list-dark", include_bytes!("../../static/shots/agent-list-dark.webp")),
+    ("agent-list-light", include_bytes!("../../static/shots/agent-list-light.webp")),
+    ("agent-new-dark", include_bytes!("../../static/shots/agent-new-dark.webp")),
+    ("agent-new-light", include_bytes!("../../static/shots/agent-new-light.webp")),
+    ("agent-policy-dark", include_bytes!("../../static/shots/agent-policy-dark.webp")),
+    ("agent-policy-light", include_bytes!("../../static/shots/agent-policy-light.webp")),
+    ("audit-dark", include_bytes!("../../static/shots/audit-dark.webp")),
+    ("audit-light", include_bytes!("../../static/shots/audit-light.webp")),
+    ("booking-dark", include_bytes!("../../static/shots/booking-dark.webp")),
+    ("booking-light", include_bytes!("../../static/shots/booking-light.webp")),
+    ("boxes-dark", include_bytes!("../../static/shots/boxes-dark.webp")),
+    ("boxes-light", include_bytes!("../../static/shots/boxes-light.webp")),
+    ("brand-dark", include_bytes!("../../static/shots/brand-dark.webp")),
+    ("brand-light", include_bytes!("../../static/shots/brand-light.webp")),
+    ("calendar-dark", include_bytes!("../../static/shots/calendar-dark.webp")),
+    ("calendar-light", include_bytes!("../../static/shots/calendar-light.webp")),
+    ("compose-dark", include_bytes!("../../static/shots/compose-dark.webp")),
+    ("compose-light", include_bytes!("../../static/shots/compose-light.webp")),
+    ("contacts-dark", include_bytes!("../../static/shots/contacts-dark.webp")),
+    ("contacts-light", include_bytes!("../../static/shots/contacts-light.webp")),
+    ("issue-result-dark", include_bytes!("../../static/shots/issue-result-dark.webp")),
+    ("issue-result-light", include_bytes!("../../static/shots/issue-result-light.webp")),
+    ("news-stats-dark", include_bytes!("../../static/shots/news-stats-dark.webp")),
+    ("news-stats-light", include_bytes!("../../static/shots/news-stats-light.webp")),
+    ("prospects-dark", include_bytes!("../../static/shots/prospects-dark.webp")),
+    ("prospects-light", include_bytes!("../../static/shots/prospects-light.webp")),
+    ("seq-stats-dark", include_bytes!("../../static/shots/seq-stats-dark.webp")),
+    ("seq-stats-light", include_bytes!("../../static/shots/seq-stats-light.webp")),
+    ("shared-dark", include_bytes!("../../static/shots/shared-dark.webp")),
+    ("shared-light", include_bytes!("../../static/shots/shared-light.webp")),
+    ("signup-dark", include_bytes!("../../static/shots/signup-dark.webp")),
+    ("signup-light", include_bytes!("../../static/shots/signup-light.webp")),
+    ("subscribers-dark", include_bytes!("../../static/shots/subscribers-dark.webp")),
+    ("subscribers-light", include_bytes!("../../static/shots/subscribers-light.webp")),
+    ("team-dark", include_bytes!("../../static/shots/team-dark.webp")),
+    ("team-light", include_bytes!("../../static/shots/team-light.webp")),
+    ("thread-dark", include_bytes!("../../static/shots/thread-dark.webp")),
+    ("thread-light", include_bytes!("../../static/shots/thread-light.webp")),
+    ("tool-all-dark", include_bytes!("../../static/shots/tool-all-dark.webp")),
+    ("tool-all-light", include_bytes!("../../static/shots/tool-all-light.webp")),
+    ("tool-bimi-dark", include_bytes!("../../static/shots/tool-bimi-dark.webp")),
+    ("tool-bimi-light", include_bytes!("../../static/shots/tool-bimi-light.webp")),
+    ("tool-blacklist-dark", include_bytes!("../../static/shots/tool-blacklist-dark.webp")),
+    ("tool-blacklist-light", include_bytes!("../../static/shots/tool-blacklist-light.webp")),
+    ("tool-dkim-dark", include_bytes!("../../static/shots/tool-dkim-dark.webp")),
+    ("tool-dkim-light", include_bytes!("../../static/shots/tool-dkim-light.webp")),
+    ("tool-dmarc-dark", include_bytes!("../../static/shots/tool-dmarc-dark.webp")),
+    ("tool-dmarc-light", include_bytes!("../../static/shots/tool-dmarc-light.webp")),
+    ("tool-headers-dark", include_bytes!("../../static/shots/tool-headers-dark.webp")),
+    ("tool-headers-light", include_bytes!("../../static/shots/tool-headers-light.webp")),
+    ("tool-mx-dark", include_bytes!("../../static/shots/tool-mx-dark.webp")),
+    ("tool-mx-light", include_bytes!("../../static/shots/tool-mx-light.webp")),
+    ("tool-ptr-dark", include_bytes!("../../static/shots/tool-ptr-dark.webp")),
+    ("tool-ptr-light", include_bytes!("../../static/shots/tool-ptr-light.webp")),
+    ("tool-spf-dark", include_bytes!("../../static/shots/tool-spf-dark.webp")),
+    ("tool-spf-light", include_bytes!("../../static/shots/tool-spf-light.webp")),
+    ("access-dark", include_bytes!("../../static/shots/access-dark.webp")),
+    ("access-light", include_bytes!("../../static/shots/access-light.webp")),
+    ("assist-brief-dark", include_bytes!("../../static/shots/assist-brief-dark.webp")),
+    ("assist-brief-light", include_bytes!("../../static/shots/assist-brief-light.webp")),
+    ("assist-replies-dark", include_bytes!("../../static/shots/assist-replies-dark.webp")),
+    ("assist-replies-light", include_bytes!("../../static/shots/assist-replies-light.webp")),
+    ("blocklists-dark", include_bytes!("../../static/shots/blocklists-dark.webp")),
+    ("blocklists-light", include_bytes!("../../static/shots/blocklists-light.webp")),
+    ("box-dark", include_bytes!("../../static/shots/box-dark.webp")),
+    ("box-light", include_bytes!("../../static/shots/box-light.webp")),
+    ("campaign-dark", include_bytes!("../../static/shots/campaign-dark.webp")),
+    ("campaign-light", include_bytes!("../../static/shots/campaign-light.webp")),
+    ("categories-dark", include_bytes!("../../static/shots/categories-dark.webp")),
+    ("categories-light", include_bytes!("../../static/shots/categories-light.webp")),
+    ("invite-dark", include_bytes!("../../static/shots/invite-dark.webp")),
+    ("invite-light", include_bytes!("../../static/shots/invite-light.webp")),
+    ("issue-phone-dark", include_bytes!("../../static/shots/issue-phone-dark.webp")),
+    ("issue-phone-light", include_bytes!("../../static/shots/issue-phone-light.webp")),
+    ("issues-dark", include_bytes!("../../static/shots/issues-dark.webp")),
+    ("issues-light", include_bytes!("../../static/shots/issues-light.webp")),
+    ("rules-dark", include_bytes!("../../static/shots/rules-dark.webp")),
+    ("rules-light", include_bytes!("../../static/shots/rules-light.webp")),
+    ("search-dark", include_bytes!("../../static/shots/search-dark.webp")),
+    ("search-light", include_bytes!("../../static/shots/search-light.webp")),
+    ("settings-dark", include_bytes!("../../static/shots/settings-dark.webp")),
+    ("settings-light", include_bytes!("../../static/shots/settings-light.webp")),
+    ("shortcuts-dark", include_bytes!("../../static/shots/shortcuts-dark.webp")),
+    ("shortcuts-light", include_bytes!("../../static/shots/shortcuts-light.webp")),
+    ("steps-dark", include_bytes!("../../static/shots/steps-dark.webp")),
+    ("steps-light", include_bytes!("../../static/shots/steps-light.webp")),
+    ("tagged-dark", include_bytes!("../../static/shots/tagged-dark.webp")),
+    ("tagged-light", include_bytes!("../../static/shots/tagged-light.webp")),
+    ("tasks-dark", include_bytes!("../../static/shots/tasks-dark.webp")),
+    ("tasks-light", include_bytes!("../../static/shots/tasks-light.webp")),
+    ("thread-note-dark", include_bytes!("../../static/shots/thread-note-dark.webp")),
+    ("thread-note-light", include_bytes!("../../static/shots/thread-note-light.webp")),
+    ("unified-dark", include_bytes!("../../static/shots/unified-dark.webp")),
+    ("unified-light", include_bytes!("../../static/shots/unified-light.webp")),
 ];
 
 /// Pages: address, template and the prefix of the title and description keys
@@ -235,6 +331,8 @@ fn page_with(state: &AppState, jar: &CookieJar, path: &str, check: minijinja::Va
             price_json => crate::polar::price_steps().to_string(),
             landing => minijinja::Value::from_serialize(&landing),
             check => check,
+            // Hosting partners sign up and pay online once their product is on sale in Polar.
+            partner => path == "/hosting" && crate::polar::on_sale(crate::polar::HOSTING),
         })
     });
     match rendered {
@@ -357,7 +455,8 @@ static CHECKS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
 
 /// A free check's page (`/tools/<name>`): the page from the words, and when a domain was
 /// asked about, the answer. The landing's `tool` says what the check is about: spf, dkim,
-/// dmarc, mx, blacklist or all; the blacklists are asked only on the last two.
+/// dmarc, bimi, mx, ptr, blacklist or all; the blacklists are asked only on the last two.
+/// The header analyzer (`headers`) takes pasted text by POST instead: `headers_tool`.
 pub async fn tool(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -374,12 +473,44 @@ pub async fn tool(
     };
     let typed = ask.domain.trim().chars().take(300).collect::<String>();
     let selector_typed = ask.selector.trim().chars().take(80).collect::<String>();
-    let answer = if typed.is_empty() { CheckAnswer::default() } else { run_check(&typed, &selector_typed, &focus, &super::client_ip(&headers)).await };
+    let answer = if typed.is_empty() || focus == "headers" { CheckAnswer::default() } else { run_check(&typed, &selector_typed, &focus, &super::client_ip(&headers)).await };
     let check = minijinja::context! {
         domain => typed,
         selector => selector_typed,
         error => answer.error,
         report => answer.report.map(|report| minijinja::Value::from_serialize(&report)),
+    };
+    page_with(&state, &jar, &path, check)
+}
+
+/// What a visitor pasted into the email header analyzer.
+#[derive(serde::Deserialize, Default)]
+pub struct Pasted {
+    #[serde(default)]
+    headers: String,
+}
+
+/// The email header analyzer's answer: the pasted headers read on the spot. Nothing is
+/// looked up, so there is no limit to count; nothing is kept or logged.
+pub async fn headers_tool(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    OriginalUri(uri): OriginalUri,
+    axum::extract::Form(pasted): axum::extract::Form<Pasted>,
+) -> Response {
+    if !on() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let path = uri.path().to_string();
+    if words()["landings"][&path]["tool"].as_str() != Some("headers") {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    let text: String = pasted.headers.chars().take(crate::headers::MAX_LEN).collect();
+    let analysis = (!text.trim().is_empty()).then(|| crate::headers::analyze(&text));
+    let check = minijinja::context! {
+        pasted => text,
+        error => if analysis.is_none() { "headers" } else { "" },
+        analysis => analysis.map(|a| minijinja::Value::from_serialize(&a)),
     };
     page_with(&state, &jar, &path, check)
 }
@@ -394,6 +525,32 @@ struct CheckAnswer {
 async fn run_check(typed: &str, selector: &str, focus: &str, visitor: &str) -> CheckAnswer {
     use crate::checkup;
     let fail = |error| CheckAnswer { error, report: None };
+    if focus == "ptr" {
+        let target = match checkup::ptr_target(typed) {
+            Ok(target) => target,
+            Err(why) => return fail(if why == "private" { "private" } else { "target" }),
+        };
+        let key = match &target {
+            checkup::PtrTarget::Ip(ip) => ip.clone(),
+            checkup::PtrTarget::Domain(domain) => domain.clone(),
+        };
+        if let Some(report) = checkup::kept(&key, checkup::PTR, false) {
+            return CheckAnswer { error: "", report: Some(report) };
+        }
+        match checkup::allow(visitor) {
+            Ok(()) => {}
+            Err(checkup::Refusal::Visitor) => return fail("visitor"),
+            Err(checkup::Refusal::Site) => return fail("site"),
+        }
+        let Ok(_turn) = CHECKS.acquire().await else { return fail("site") };
+        return match tokio::task::spawn_blocking(move || checkup::check_ptr(&target)).await {
+            Ok(report) => {
+                checkup::keep(&report);
+                CheckAnswer { error: "", report: Some(report) }
+            }
+            Err(_) => fail("site"),
+        };
+    }
     let Some(domain) = checkup::clean(typed) else { return fail("domain") };
     let selector = match (focus, selector.is_empty()) {
         ("dkim", false) => match checkup::clean_selector(selector) {
@@ -429,6 +586,12 @@ async fn run_check(typed: &str, selector: &str, focus: &str, visitor: &str) -> C
         other => other,
     };
     report.findings.sort_by_key(|finding| !finding.code.starts_with(prefix));
+    // BIMI is optional: only its own page and the full check speak of it.
+    if !matches!(focus, "bimi" | "all") {
+        report.findings.retain(|finding| !finding.code.starts_with("bimi_"));
+        let count = |level: &str| report.findings.iter().filter(|f| f.level == level).count();
+        report.counts = (count("ok"), count("warn"), count("bad"));
+    }
     CheckAnswer { error: "", report: Some(report) }
 }
 
@@ -478,10 +641,15 @@ mod tests {
     }
 
     #[test]
-    fn every_screen_the_home_page_shows_is_in_the_binary() {
+    fn every_screen_the_site_shows_is_in_the_binary() {
         let w: Value = serde_json::from_str(WORDS).unwrap();
         let mut names = vec!["mail".to_string()];
         names.extend(w["inst_tools"].as_array().unwrap().iter().map(|tool| tool["shot"].as_str().unwrap().to_string()));
+        for page in w["landings"].as_object().unwrap().values() {
+            for section in page["sections"].as_array().unwrap().iter().filter(|section| section["type"] == "shot") {
+                names.push(section["shot"].as_str().unwrap().to_string());
+            }
+        }
         for name in names {
             for theme in ["light", "dark"] {
                 let stem = format!("{name}-{theme}");
@@ -503,20 +671,30 @@ mod tests {
         for code in crate::checkup::CODES {
             assert!(w["checkup"][code].as_array().is_some_and(|t| t.len() == 2), "checkup words: {code}");
         }
+        for code in crate::headers::CODES {
+            assert!(w["headers"][code].as_array().is_some_and(|t| t.len() == 2), "header analyzer words: {code}");
+        }
+        for error in ["domain", "selector", "visitor", "site", "private", "target", "headers"] {
+            assert!(w["checkup_err"][error].is_string(), "checkup error words: {error}");
+        }
         // Every landing page has its title, description, heading and sections, and an
         // address the router reaches (one step, or under /alternatives or /uses).
         for (path, page) in w["landings"].as_object().unwrap() {
             for field in ["meta_title", "meta_description", "n", "label", "kicker", "lead"] {
                 assert!(page[field].is_string(), "{path}: {field}");
             }
-            assert!(page["title"].is_array() && page["sections"].is_array() && page["cta"].as_array().is_some_and(|c| c.len() == 3), "{path}");
+            assert!(page["title"].is_array() && page["sections"].is_array() && page["cta"].as_array().is_some_and(|c| c.len() == 3 || c.len() == 5), "{path}");
+            // A cta of five also leads somewhere of the site's own: an address and its words.
+            if let Some(go) = page["cta"].get(3) {
+                assert!(go.as_str().is_some_and(|a| a.starts_with('/')) && page["cta"][4].is_string(), "{path}: cta");
+            }
             let rest = path.strip_prefix('/').unwrap();
             let reached = !rest.contains('/') || ["alternatives/", "uses/", "tools/"].iter().any(|at| rest.strip_prefix(at).is_some_and(|tail| !tail.is_empty() && !tail.contains('/')));
             assert!(reached, "{path}: no route");
             // A page under /tools is a check: it says which one, and the words for every
             // verdict the check can give exist.
             if rest.starts_with("tools/") {
-                assert!(["spf", "dkim", "dmarc", "mx", "blacklist", "all"].contains(&page["tool"].as_str().unwrap_or_default()), "{path}: tool");
+                assert!(["spf", "dkim", "dmarc", "bimi", "mx", "ptr", "headers", "blacklist", "all"].contains(&page["tool"].as_str().unwrap_or_default()), "{path}: tool");
             }
             assert!(!PAGES.iter().any(|(at, _, _)| at == path), "{path} is also a page of its own");
         }

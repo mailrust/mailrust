@@ -40,6 +40,8 @@
       "dkim": ["dkim", "spf", "dmarc", "mx", "more"],
       "dmarc": ["dmarc", "spf", "dkim", "mx", "more"],
       "mx": ["mx", "spf", "dmarc", "dkim", "more"],
+      "bimi": ["bimi", "dmarc", "spf", "dkim"],
+      "ptr": ["ptr"],
       "blacklist": ["lists", "mx", "spf", "dmarc", "dkim"],
       "all": ["mx", "spf", "dkim", "dmarc", "lists", "more"],
     } %}
@@ -96,6 +98,32 @@
           {% for l in r.domain_lists %}<li class="lists__item lists__item--{{ l.verdict }}"><a href="{{ l.about }}" rel="nofollow noopener" target="_blank">{{ l.name }}</a><span>{{ w.checkup_verdicts[l.verdict] }}</span></li>{% endfor %}
         </ul>
         <p class="record__note">{{ w.checkup_unknown_note }}</p>
+      </div>
+      {% elif part == "bimi" %}
+      <div class="record">
+        <h3 class="record__name">{{ w.checkup_parts.bimi }}</h3>
+        {% if r.bimi_record %}
+        <p class="record__label">default._bimi.{{ r.domain }}</p>
+        <code class="record__raw">{{ r.bimi_record }}</code>
+        <table class="record__table">
+          <tbody>
+            {% for tag in r.bimi_tags %}<tr><th scope="row">{{ tag[0] }}</th><td>{{ tag[1] or "·" }}</td><td>{{ w.checkup_bimi_tags[tag[0]] or "" }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.checkup_none }}</p>{% endif %}
+      </div>
+      {% elif part == "ptr" %}
+      <div class="record record--wide">
+        <h3 class="record__name">{{ w.checkup_parts.ptr }}</h3>
+        {% if r.addresses %}
+        <table class="record__table">
+          <thead><tr><th scope="col">{{ w.checkup_cols.ip }}</th><th scope="col">{{ w.checkup_cols.ptr }}</th><th scope="col">{{ w.checkup_cols.back }}</th></tr></thead>
+          <tbody>
+            {% for a in r.addresses %}<tr><td>{{ a.ip }}</td><td>{{ a.ptr or w.checkup_no_ptr }}</td><td>{{ w.checkup_yes_back if a.confirmed else w.checkup_no_back }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        {% else %}<p class="record__none">{{ w.checkup_no_addresses }}</p>{% endif %}
+        {% if r.mx %}<p class="record__note">{{ w.checkup_ptr_from_mx | replace("{value}", r.mx | map(attribute="host") | join(", ")) }}</p>{% endif %}
       </div>
       {% elif part == "more" %}
       <div class="record">

@@ -165,6 +165,10 @@
         "License and editions"
       ],
       [
+        "admin/hosting",
+        "Hosting mode"
+      ],
+      [
         "admin/people",
         "People and mailboxes"
       ],
@@ -241,6 +245,10 @@
       [
         "api/webhooks",
         "Webhooks"
+      ],
+      [
+        "api/hosting",
+        "Hosting API"
       ]
     ]
   },

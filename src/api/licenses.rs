@@ -403,10 +403,38 @@ pub(super) async fn send(
     if email.trim().is_empty() {
         return Err("licenses_no_email");
     }
-    let mailboxes = if *boxes == 0 { "unlimited".to_string() } else { boxes.to_string() };
+    // A hosting partner's key is told apart by the key itself, so every way a key is
+    // sent (payment, the account page) writes the partner's letter.
+    let partner = crate::license::read(key).is_ok_and(|license| license.plan == crate::polar::HOSTING);
+    let (subject, text) = letter(name, id, key, *boxes, until, partner);
+    mail(state, user, email, &subject, text).await?;
+    state.store.mark_license_sent(id).ok();
+    crate::audit::note(&state.store, Some(user), "license_sent", id, email);
+    Ok(())
+}
+
+/// The subject and text of the key email. A hosting partner pays each month for the
+/// most mailboxes with Business that month, so its key has no mailbox number and the
+/// letter says how the bill is counted.
+fn letter(name: &str, id: &str, key: &str, boxes: u32, until: &str, partner: bool) -> (String, String) {
+    let (subject, intro, mailboxes, more) = if partner {
+        (
+            format!("Your mailrust hosting partner key {id}"),
+            "Thank you for becoming a mailrust hosting partner. Here is your partner key:",
+            "any number; each month is billed by the most mailboxes with Business that month".to_string(),
+            "Hosting mode: https://mailrust.com/docs/admin/hosting\nBilling API: https://mailrust.com/docs/api/hosting",
+        )
+    } else {
+        (
+            format!("Your mailrust Business license {id}"),
+            "Thank you for choosing mailrust Business. Here is your license key:",
+            if boxes == 0 { "unlimited".to_string() } else { boxes.to_string() },
+            "More: https://mailrust.com/docs/admin/license",
+        )
+    };
     let text = format!(
         "Hello {name},\n\n\
-         Thank you for choosing mailrust Business. Here is your license key:\n\n\
+         {intro}\n\n\
          {key}\n\n\
          License: {id}\n\
          Mailboxes: {mailboxes}\n\
@@ -414,20 +442,28 @@ pub(super) async fn send(
          To turn Business on, open Admin, then License in your mailrust, paste the key and choose Install key. \
          Or run on the server:\n\n\
          sudo -u mailrust mailrust license set '{key}'\n\n\
-         More: https://mailrust.com/docs/admin/license\n\
+         {more}\n\
          All your licenses, any time: https://mailrust.com/account\n\n\
          Questions? Just reply to this email.\n\n\
          mailrust\n"
     );
-    mail(state, user, email, &format!("Your mailrust Business license {id}"), text).await?;
-    state.store.mark_license_sent(id).ok();
-    crate::audit::note(&state.store, Some(user), "license_sent", id, email);
-    Ok(())
+    (subject, text)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hosting_partner_gets_a_partner_letter() {
+        let (subject, text) = letter("Acme", "L-1", "mrl1.k", 0, "2027-01-15", true);
+        assert_eq!(subject, "Your mailrust hosting partner key L-1");
+        assert!(text.contains("hosting partner") && text.contains("most mailboxes with Business") && text.contains("/docs/admin/hosting"), "{text}");
+        assert!(!text.contains("unlimited"), "{text}");
+        let (subject, text) = letter("Acme", "L-2", "mrl1.k", 25, "2027-01-15", false);
+        assert_eq!(subject, "Your mailrust Business license L-2");
+        assert!(text.contains("Mailboxes: 25") && !text.contains("partner"), "{text}");
+    }
 
     #[test]
     fn the_trial_form_writes_once_an_hour_to_an_address() {

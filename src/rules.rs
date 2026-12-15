@@ -112,8 +112,13 @@ pub async fn vacation_pass(
             }
         };
 
+        // Hosting mode: a customer's mailbox that used up its day answers no more today.
+        if !crate::hosting::may_send(store, account.id) {
+            break;
+        }
         match crate::smtp::send(&config, &account.email, &prepared).await {
             Ok(()) => {
+                crate::hosting::spent(store, account.id, 1);
                 store.mark_vacation_answered(account.id, &to)?;
                 sent += 1;
                 tracing::info!("auto-reply sent to {to}");

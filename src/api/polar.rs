@@ -9,6 +9,9 @@
 //!   next one of the same subscription, if it is already paid. That is how a
 //!   monthly subscription keeps working without pasting a key every month.
 //! - `/account/billing`: Polar's own portal for the signed-in customer.
+//! - `/license/usage`: a hosting partner's installation reports how many mailboxes its
+//!   license counts; the growth of the period's peak goes to Polar's meter. A partner's
+//!   key renews only while its installation reports.
 //!
 //! Everywhere else (customers' installations, no Polar token) these are 404.
 
@@ -42,7 +45,7 @@ pub async fn buy(Query(query): Query<BuyQuery>) -> Response {
         Ok(url) => Redirect::to(&url).into_response(),
         Err(e) => {
             tracing::warn!("polar: no checkout for {} / {interval}: {e:#}", query.plan);
-            Redirect::to("/pricing").into_response()
+            Redirect::to(if query.plan == crate::polar::HOSTING { "/hosting" } else { "/pricing" }).into_response()
         }
     }
 }
@@ -60,6 +63,18 @@ pub async fn webhook(State(state): State<AppState>, headers: HeaderMap, body: By
         return StatusCode::BAD_REQUEST.into_response();
     };
     let kind = event.get("type").and_then(|kind| kind.as_str()).unwrap_or_default().to_string();
+    // A hosting partner's subscription became active: the first key at once.
+    if kind.starts_with("subscription.")
+        && let Some(started) = crate::polar::started_of(&event)
+    {
+        return match start(&state, &started).await {
+            Ok(_) => StatusCode::OK.into_response(),
+            Err(e) => {
+                tracing::warn!("polar: hosting subscription {} not started: {e:#}", started.subscription);
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+        };
+    }
     if kind == "subscription.updated" {
         return match resize(&state, &event, &header("webhook-id")).await {
             Ok(_) => StatusCode::OK.into_response(),
@@ -77,6 +92,17 @@ pub async fn webhook(State(state): State<AppState>, headers: HeaderMap, body: By
         tracing::info!("polar: a paid order not for a mailrust product");
         return StatusCode::ACCEPTED.into_response();
     };
+    // A partner's first order is the one that opened the subscription: its key was
+    // issued when the subscription became active. Later orders pay a used period and renew.
+    if paid.product.plan == crate::polar::HOSTING && paid.reason == "subscription_create" {
+        return match start(&state, &paid).await {
+            Ok(_) => StatusCode::OK.into_response(),
+            Err(e) => {
+                tracing::warn!("polar: hosting subscription {} not started: {e:#}", paid.subscription);
+                StatusCode::INTERNAL_SERVER_ERROR.into_response()
+            }
+        };
+    }
     match issue(&state, &paid).await {
         Ok(true) => StatusCode::OK.into_response(),
         Ok(false) => StatusCode::OK.into_response(),
@@ -103,6 +129,7 @@ async fn resize(state: &AppState, event: &serde_json::Value, delivery: &str) -> 
     }
     let paid = crate::polar::Paid {
         order: format!("resize-{delivery}"),
+        reason: String::new(),
         subscription: change.subscription.clone(),
         customer: change.customer.clone(),
         name: if last.name.is_empty() { change.email.clone() } else { last.name.clone() },
@@ -112,6 +139,16 @@ async fn resize(state: &AppState, event: &serde_json::Value, delivery: &str) -> 
     let days = (until - today).num_days() + 1;
     let note = format!("Polar · {} → {} mailboxes", last.boxes, change.boxes);
     issue_for(state, &paid, today, days, &note, &last.id).await
+}
+
+/// The first key of a hosting partner's subscription, once: whichever of Polar's events
+/// comes first issues it, the others find it there.
+async fn start(state: &AppState, paid: &crate::polar::Paid) -> anyhow::Result<bool> {
+    if state.store.last_of_subscription(&paid.subscription)?.is_some() {
+        return Ok(false);
+    }
+    let note = format!("Polar · {} · start", paid.product.plan);
+    issue_for(state, paid, chrono::Utc::now().date_naive(), paid.product.days(), &note, "").await
 }
 
 async fn issue(state: &AppState, paid: &crate::polar::Paid) -> anyhow::Result<bool> {
@@ -131,6 +168,11 @@ async fn issue(state: &AppState, paid: &crate::polar::Paid) -> anyhow::Result<bo
 async fn issue_for(state: &AppState, paid: &crate::polar::Paid, start: chrono::NaiveDate, days: i64, note: &str, renews: &str) -> anyhow::Result<bool> {
     let to = format!("{} <{}>", paid.name, paid.email);
     let mut license = crate::license::starting(&to, paid.product.boxes, start, days);
+    // A partner's key says so: its installation reports usage, and it has no mailbox limit.
+    if paid.product.plan == crate::polar::HOSTING {
+        license.plan = crate::polar::HOSTING.into();
+        license.boxes = 0;
+    }
     // What the site sells leaves out the tools for writing to strangers; see `License::off`.
     license.off = vec![crate::license::COLD.to_string()];
     let key = crate::license::sign(&license)?;
@@ -190,6 +232,11 @@ pub async fn next(State(state): State<AppState>, axum::Form(form): axum::Form<Ne
         Ok(Some(issued)) if issued.key == key => {}
         _ => return StatusCode::NO_CONTENT.into_response(),
     }
+    // A partner pays for what its installation reports: one that stopped reporting
+    // gets no next key.
+    if current.plan == crate::polar::HOSTING && !reporting(&state, &current.id) {
+        return StatusCode::NO_CONTENT.into_response();
+    }
     match state.store.next_license(&current.id) {
         Ok(Some(next)) => (StatusCode::OK, [("content-type", "text/plain; charset=utf-8")], next.key).into_response(),
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
@@ -198,6 +245,83 @@ pub async fn next(State(state): State<AppState>, axum::Form(form): axum::Form<Ne
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
+}
+
+/// How recent a partner's last usage report must be for its key to renew.
+const REPORT_DAYS: i64 = 3;
+
+fn reporting(state: &AppState, license: &str) -> bool {
+    let since = chrono::Utc::now().timestamp() - REPORT_DAYS * 86_400;
+    state
+        .store
+        .polar_of(license)
+        .ok()
+        .flatten()
+        .and_then(|(subscription, _)| state.store.metered(&subscription).ok().flatten())
+        .and_then(|metered| metered.reported_at)
+        .is_some_and(|at| at >= since)
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct UsageForm {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub mailboxes: i64,
+}
+
+/// One report at a time: two at once would both send the same growth.
+static METERING: std::sync::LazyLock<tokio::sync::Mutex<()>> = std::sync::LazyLock::new(|| tokio::sync::Mutex::new(()));
+
+/// A hosting partner's installation reports how many mailboxes its license counts.
+/// 204: noted. Only the whole key we issued for a hosting subscription is heard.
+pub async fn usage(State(state): State<AppState>, axum::Form(form): axum::Form<UsageForm>) -> Response {
+    if !crate::polar::on() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let key: String = form.key.chars().filter(|c| !c.is_whitespace()).collect();
+    let Ok(current) = crate::license::read(&key) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    if current.plan != crate::polar::HOSTING {
+        return StatusCode::NO_CONTENT.into_response();
+    }
+    match state.store.issued_license(&current.id) {
+        Ok(Some(issued)) if issued.key == key => {}
+        _ => return StatusCode::FORBIDDEN.into_response(),
+    }
+    let Ok(Some((subscription, customer))) = state.store.polar_of(&current.id) else {
+        return StatusCode::NO_CONTENT.into_response();
+    };
+    let _one = METERING.lock().await;
+    match meter(&state, &subscription, &customer, form.mailboxes.clamp(0, 1_000_000)).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => {
+            // The installation reports again within the hour.
+            tracing::warn!("polar: usage of {subscription} not metered: {e:#}");
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
+/// Notes a report and sends Polar what the period's peak grew by.
+async fn meter(state: &AppState, subscription: &str, customer: &str, mailboxes: i64) -> anyhow::Result<()> {
+    let now = chrono::Utc::now().timestamp();
+    let known = state.store.metered(subscription)?;
+    if known.as_ref().is_none_or(|row| row.period_end <= now) {
+        let period = crate::polar::period(subscription).await?;
+        let customer = if period.customer.is_empty() { customer } else { period.customer.as_str() };
+        state.store.set_metered_period(subscription, customer, &period.start, period.end)?;
+    }
+    let row = state.store.metered(subscription)?.ok_or_else(|| anyhow::anyhow!("the subscription has no period"))?;
+    state.store.note_metered_report(subscription, mailboxes, now)?;
+    if let Some(more) = crate::store::licenses::metered_growth(row.sent, mailboxes) {
+        let id = format!("{subscription}:{}:{mailboxes}", row.period_start);
+        crate::polar::ingest(&row.customer, &id, more).await?;
+        state.store.set_metered_sent(subscription, &row.period_start, mailboxes)?;
+        tracing::info!("polar: {subscription} peak {mailboxes} (+{more})");
+    }
+    Ok(())
 }
 
 /// Polar's customer portal for the customer signed in to `/account`.

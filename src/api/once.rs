@@ -79,6 +79,8 @@ pub struct Shown {
     /// People who went to Google or Microsoft to grant permission: the word
     /// the service will return the person with → what they left with.
     grants: Mutex<HashMap<String, (super::oauth::Pending, i64)>>,
+    /// A freshly made hosting API key, until the first showing.
+    hosting_keys: Mutex<HashMap<i64, String>>,
 }
 
 fn now() -> i64 {
@@ -132,6 +134,17 @@ impl Shown {
     /// A site key exactly once: there is nowhere else to learn it again.
     pub fn take_key(&self, user_id: i64) -> Option<String> {
         self.keys.lock().ok()?.remove(&user_id)
+    }
+
+    pub fn put_hosting_key(&self, user_id: i64, secret: String) {
+        if let Ok(mut map) = self.hosting_keys.lock() {
+            map.insert(user_id, secret);
+        }
+    }
+
+    /// The hosting API key exactly once.
+    pub fn take_hosting_key(&self, user_id: i64) -> Option<String> {
+        self.hosting_keys.lock().ok()?.remove(&user_id)
     }
 
     pub fn put_agent_key(&self, user_id: i64, secret: String) {

@@ -57,6 +57,9 @@ pub struct Entry {
     pub added_by: i64,
     /// What their name is: to show whom to go to with a correction.
     pub added_name: String,
+    /// The space the record belongs to (see `crate::hosting`): empty on an ordinary
+    /// installation.
+    pub space: String,
 }
 
 impl Entry {
@@ -103,7 +106,10 @@ impl Store {
     /// is assembled from two tables, and the search must run over the assembled one. The book
     /// is small by construction (`DIRECTORY_MAX`), going through it takes a fraction of
     /// a millisecond.
-    pub fn directory(&self, words: &str) -> Result<Vec<Entry>> {
+    ///
+    /// The directory is one per space (see `crate::hosting`): a host's customer sees
+    /// their own people and records, never another customer's.
+    pub fn directory(&self, space: &str, words: &str) -> Result<Vec<Entry>> {
         let staff = self.directory_staff();
         let words: Vec<String> = words.split_whitespace().map(str::to_lowercase).collect();
 
@@ -119,11 +125,11 @@ impl Store {
                      FROM accounts a
                      JOIN account_access x ON x.account_id = a.id AND x.level IN ('work', 'manage')
                      JOIN users p ON p.id = x.user_id AND p.is_active = 1
-                     WHERE a.sync_enabled = 1
+                     WHERE a.sync_enabled = 1 AND p.space = ?1
                      ORDER BY a.id, p.id",
                 )?;
                 let rows = stmt
-                    .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?)))?
+                    .query_map(params![space], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?)))?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
                 for (email, person, name) in rows {
                     let email = email.trim().to_lowercase();
@@ -148,6 +154,7 @@ impl Store {
                             person,
                             added_by: 0,
                             added_name: String::new(),
+                            space: space.to_string(),
                         }),
                     }
                 }
@@ -158,11 +165,12 @@ impl Store {
                         COALESCE(CASE WHEN trim(u.display_name) != '' THEN trim(u.display_name) ELSE u.login END, '')
                  FROM shared_contacts s
                  LEFT JOIN users u ON u.id = s.added_by
+                 WHERE s.space = ?2
                  ORDER BY s.id
                  LIMIT ?1",
             )?;
             let rows = stmt
-                .query_map(params![DIRECTORY_MAX], |row| {
+                .query_map(params![DIRECTORY_MAX, space], |row| {
                     Ok(Entry {
                         id: row.get(0)?,
                         email: row.get::<_, String>(1)?.to_lowercase(),
@@ -173,6 +181,7 @@ impl Store {
                         person: 0,
                         added_by: row.get::<_, Option<i64>>(5)?.unwrap_or(0),
                         added_name: row.get(6)?,
+                        space: space.to_string(),
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -210,28 +219,30 @@ impl Store {
         anyhow::ensure!(super::contacts::looks_like_address(&email), crate::i18n::told("told_address"));
         let cut = |text: &str, max: usize| -> String { text.trim().chars().take(max).collect() };
         let (name, company, notes) = (cut(name, 200), cut(company, 200), cut(notes, 2000));
+        let space = self.space_of(user_id)?.unwrap_or_default();
 
         self.with_conn(|conn| {
-            let taken: Option<i64> = conn.query_row("SELECT id FROM shared_contacts WHERE email = ?1", params![email], |row| row.get(0)).optional()?;
+            let taken: Option<i64> =
+                conn.query_row("SELECT id FROM shared_contacts WHERE email = ?1 AND space = ?2", params![email, space], |row| row.get(0)).optional()?;
             match id {
                 Some(id) => {
                     anyhow::ensure!(taken.is_none_or(|found| found == id), crate::i18n::told("told_shared_exists"));
                     let changed = conn.execute(
                         "UPDATE shared_contacts SET email = ?1, display_name = ?2, company = ?3, notes = ?4, updated_at = ?5
-                         WHERE id = ?6 AND (?7 OR added_by = ?8)",
-                        params![email, name, company, notes, now(), id, admin, user_id],
+                         WHERE id = ?6 AND (?7 OR added_by = ?8) AND space = ?9",
+                        params![email, name, company, notes, now(), id, admin, user_id, space],
                     )?;
                     anyhow::ensure!(changed == 1, crate::i18n::told("told_shared_rights"));
                     Ok(id)
                 }
                 None => {
                     anyhow::ensure!(taken.is_none(), crate::i18n::told("told_shared_exists"));
-                    let have: i64 = conn.query_row("SELECT count(*) FROM shared_contacts", [], |row| row.get(0))?;
+                    let have: i64 = conn.query_row("SELECT count(*) FROM shared_contacts WHERE space = ?1", params![space], |row| row.get(0))?;
                     anyhow::ensure!(have < DIRECTORY_MAX, crate::i18n::told("told_shared_full"));
                     conn.execute(
-                        "INSERT INTO shared_contacts (email, display_name, company, notes, added_by, created_at, updated_at)
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
-                        params![email, name, company, notes, user_id, now()],
+                        "INSERT INTO shared_contacts (email, display_name, company, notes, added_by, created_at, updated_at, space)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)",
+                        params![email, name, company, notes, user_id, now(), space],
                     )?;
                     Ok(conn.last_insert_rowid())
                 }
@@ -244,7 +255,7 @@ impl Store {
         self.with_conn(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT id, email, display_name, company, notes, added_by FROM shared_contacts WHERE id = ?1",
+                    "SELECT id, email, display_name, company, notes, added_by, space FROM shared_contacts WHERE id = ?1",
                     params![id],
                     |row| {
                         Ok(Entry {
@@ -257,6 +268,7 @@ impl Store {
                             person: 0,
                             added_by: row.get::<_, Option<i64>>(5)?.unwrap_or(0),
                             added_name: String::new(),
+                            space: row.get(6)?,
                         })
                     },
                 )
@@ -270,6 +282,10 @@ impl Store {
         let Some(found) = self.shared_by_id(id)? else {
             return Ok(None);
         };
+        // Another space's record is not there for this person at all.
+        if Some(&found.space) != self.space_of(user_id)?.as_ref() {
+            return Ok(None);
+        }
         anyhow::ensure!(found.editable_by(user_id, admin), crate::i18n::told("told_shared_rights"));
         self.with_conn(|conn| Ok(conn.execute("DELETE FROM shared_contacts WHERE id = ?1", params![id])?))?;
         Ok(Some(found))
@@ -282,9 +298,9 @@ impl Store {
             // The author may have been deleted in the meantime: the record
             // comes back ownerless instead of failing on the foreign key.
             conn.execute(
-                "INSERT OR IGNORE INTO shared_contacts (email, display_name, company, notes, added_by, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, (SELECT id FROM users WHERE id = ?5), ?6, ?6)",
-                params![entry.email, entry.name, entry.company, entry.notes, entry.added_by, now()],
+                "INSERT OR IGNORE INTO shared_contacts (email, display_name, company, notes, added_by, created_at, updated_at, space)
+                 VALUES (?1, ?2, ?3, ?4, (SELECT id FROM users WHERE id = ?5), ?6, ?6, ?7)",
+                params![entry.email, entry.name, entry.company, entry.notes, entry.added_by, now(), entry.space],
             )?;
             Ok(())
         })
@@ -294,18 +310,19 @@ impl Store {
     /// A person's own addresses are not suggested to them: people rarely write to themselves,
     /// and those addresses would always take a place in the short suggestion list.
     pub fn suggest_shared(&self, user_id: i64, query: &str, limit: usize) -> Result<Vec<Entry>> {
-        Ok(self.directory(query)?.into_iter().filter(|entry| entry.person != user_id).take(limit).collect())
+        let space = self.space_of(user_id)?.unwrap_or_default();
+        Ok(self.directory(&space, query)?.into_iter().filter(|entry| entry.person != user_id).take(limit).collect())
     }
 
     /// Names by address from the directory, to label recipient chips where
     /// one's own book does not know the name. The addresses in the answer are lowercase.
-    pub fn shared_names(&self, emails: &[String]) -> Result<Vec<(String, String)>> {
+    pub fn shared_names(&self, space: &str, emails: &[String]) -> Result<Vec<(String, String)>> {
         if emails.is_empty() {
             return Ok(Vec::new());
         }
         let wanted: Vec<String> = emails.iter().take(60).map(|email| email.trim().to_lowercase()).collect();
         Ok(self
-            .directory("")?
+            .directory(space, "")?
             .into_iter()
             .filter(|entry| !entry.name.is_empty() && wanted.contains(&entry.email))
             .map(|entry| (entry.email, entry.name))
@@ -313,9 +330,9 @@ impl Store {
     }
 
     /// The directory as vCards, in the same form as one's own book.
-    pub fn directory_cards(&self) -> Result<Vec<Contact>> {
+    pub fn directory_cards(&self, space: &str) -> Result<Vec<Contact>> {
         Ok(self
-            .directory("")?
+            .directory(space, "")?
             .into_iter()
             .map(|entry| Contact { email: entry.email, name: entry.name, company: entry.company, notes: entry.notes })
             .collect())
@@ -372,7 +389,7 @@ mod tests {
     }
 
     fn found(store: &Store, words: &str) -> Vec<String> {
-        store.directory(words).unwrap().into_iter().map(|e| e.email).collect()
+        store.directory("", words).unwrap().into_iter().map(|e| e.email).collect()
     }
 
     #[test]
@@ -384,15 +401,15 @@ mod tests {
 
         // One person's mailbox is that person, under their own name; the mailbox label
         // written for oneself does not go outside.
-        let all = store.directory("").unwrap();
+        let all = store.directory("", "").unwrap();
         assert_eq!(brief(&all), vec![("derek@fornax.test", "derek", "staff"), ("info@fornax.test", "derek", "staff"), ("olga@fornax.test", "Olga Vershinina", "staff")]);
         assert_eq!((all[0].person, all[2].person, all[0].id), (derek, olga, 0));
 
         // A reader does not become an addressee; a second person replying makes the mailbox shared.
         store.grant_access(info, olga, "read").unwrap();
-        assert_eq!(store.directory("info@").unwrap()[0].kind, Kind::Staff);
+        assert_eq!(store.directory("", "info@").unwrap()[0].kind, Kind::Staff);
         store.grant_access(info, olga, "work").unwrap();
-        let shared = store.directory("info@").unwrap();
+        let shared = store.directory("", "info@").unwrap();
         assert_eq!((brief(&shared), shared[0].person), (vec![("info@fornax.test", "", "mailbox")], 0));
 
         // Search is by name and address, words in any order, case does not matter.
@@ -404,7 +421,7 @@ mod tests {
         // A disabled person leaves the directory, and the mailbox where they were
         // the second becomes a one-person mailbox again.
         store.with_conn(|conn| Ok(conn.execute("UPDATE users SET is_active = 0 WHERE id = ?1", [olga])?)).unwrap();
-        assert_eq!(brief(&store.directory("").unwrap()), vec![("derek@fornax.test", "derek", "staff"), ("info@fornax.test", "derek", "staff")]);
+        assert_eq!(brief(&store.directory("", "").unwrap()), vec![("derek@fornax.test", "derek", "staff"), ("info@fornax.test", "derek", "staff")]);
         store.with_conn(|conn| Ok(conn.execute("UPDATE users SET is_active = 1 WHERE id = ?1", [olga])?)).unwrap();
 
         // Nobody reads a mailbox with sync turned off: its address is not suggested.
@@ -413,13 +430,13 @@ mod tests {
 
         // One address connected by two people separately is a shared mailbox too.
         mailbox(&store, olga, "DEREK@fornax.test");
-        assert_eq!(brief(&store.directory("derek@").unwrap()), vec![("derek@fornax.test", "", "mailbox")]);
+        assert_eq!(brief(&store.directory("", "derek@").unwrap()), vec![("derek@fornax.test", "", "mailbox")]);
 
         // The administrator may not show one's own people at all.
         store.set_directory_staff(false).unwrap();
-        assert!(!store.directory_staff() && store.directory("").unwrap().is_empty());
+        assert!(!store.directory_staff() && store.directory("", "").unwrap().is_empty());
         store.set_directory_staff(true).unwrap();
-        assert!(store.directory_staff() && store.directory("").unwrap().len() == 2);
+        assert!(store.directory_staff() && store.directory("", "").unwrap().len() == 2);
     }
 
     #[test]
@@ -430,7 +447,7 @@ mod tests {
         store.grant_access(info, olga, "work").unwrap();
 
         let bank = store.save_shared(olga, false, None, " Bank@Partner.test ", "Payments desk", "Northwind Bank", "call before 17:00").unwrap();
-        let all = store.directory("").unwrap();
+        let all = store.directory("", "").unwrap();
         assert_eq!(brief(&all), vec![("derek@fornax.test", "derek", "staff"), ("info@fornax.test", "", "mailbox"), ("bank@partner.test", "Payments desk", "shared")]);
         let entry = all.iter().find(|e| e.id == bank).unwrap();
         assert_eq!((entry.added_by, entry.added_name.as_str(), entry.company.as_str(), entry.notes.as_str()), (olga, "Olga Vershinina", "Northwind Bank", "call before 17:00"));
@@ -440,7 +457,7 @@ mod tests {
         // renaming a colleague for everyone else is not allowed.
         store.save_shared(olga, false, None, "info@fornax.test", "Reception", "", "we reply on weekdays").unwrap();
         store.save_shared(olga, false, None, "derek@fornax.test", "Stranger nickname", "Fornax", "invoices go to him").unwrap();
-        let all = store.directory("").unwrap();
+        let all = store.directory("", "").unwrap();
         assert_eq!(brief(&all), vec![("derek@fornax.test", "derek", "staff"), ("bank@partner.test", "Payments desk", "shared"), ("info@fornax.test", "Reception", "mailbox")]);
         assert_eq!((all[0].company.as_str(), all[0].notes.as_str(), all[0].person), ("Fornax", "invoices go to him", derek));
         assert!(all.iter().all(|e| e.id != 0));
@@ -450,7 +467,7 @@ mod tests {
 
         // One's own people are no longer shown: hand-made records stay as recorded.
         store.set_directory_staff(false).unwrap();
-        assert_eq!(brief(&store.directory("").unwrap()), vec![("bank@partner.test", "Payments desk", "shared"), ("info@fornax.test", "Reception", "shared"), ("derek@fornax.test", "Stranger nickname", "shared")]);
+        assert_eq!(brief(&store.directory("", "").unwrap()), vec![("bank@partner.test", "Payments desk", "shared"), ("info@fornax.test", "Reception", "shared"), ("derek@fornax.test", "Stranger nickname", "shared")]);
     }
 
     #[test]
@@ -471,22 +488,22 @@ mod tests {
         store.save_shared(olga, false, Some(id), "supplier@parts.test", "Parts supplier", "Parts Ltd", "").unwrap();
         // The administrator edits any, and the author does not change.
         store.save_shared(derek, true, Some(id), "sales@parts.test", "Parts supplier", "Parts Ltd", "").unwrap();
-        let now = store.directory("parts").unwrap();
+        let now = store.directory("", "parts").unwrap();
         assert_eq!((now.len(), now[0].email.as_str(), now[0].added_by), (1, "sales@parts.test", olga));
         assert!(now[0].editable_by(olga, false) && now[0].editable_by(derek, true) && !now[0].editable_by(peter, false));
 
         // What was removed comes back the same; an address taken in the meantime is not overwritten.
         let gone = store.drop_shared(olga, false, id).unwrap().unwrap();
-        assert!(store.directory("parts").unwrap().is_empty());
+        assert!(store.directory("", "parts").unwrap().is_empty());
         store.restore_shared(&gone).unwrap();
         store.restore_shared(&gone).unwrap();
-        let back = store.directory("parts").unwrap();
+        let back = store.directory("", "parts").unwrap();
         assert_eq!((back.len(), back[0].email.as_str(), back[0].name.as_str(), back[0].added_by), (1, "sales@parts.test", "Parts supplier", olga));
 
         // The person was deleted: the record stays ownerless, and the administrator edits it.
         let orphan = back[0].clone();
         store.delete_user(olga).unwrap();
-        let left = store.directory("parts").unwrap();
+        let left = store.directory("", "parts").unwrap();
         assert_eq!((left[0].added_by, left[0].added_name.as_str()), (0, ""));
         assert!(!left[0].editable_by(olga, false) && !left[0].editable_by(0, false));
         assert!(store.drop_shared(peter, false, orphan.id).is_err());
@@ -495,7 +512,7 @@ mod tests {
         let mut stale = gone.clone();
         stale.added_by = olga;
         store.restore_shared(&stale).unwrap();
-        assert_eq!(store.directory("parts").unwrap()[0].added_by, 0);
+        assert_eq!(store.directory("", "parts").unwrap()[0].added_by, 0);
     }
 
     #[test]
@@ -515,11 +532,43 @@ mod tests {
         assert_eq!(hints(derek, "fornax"), vec!["olga@fornax.test"]);
         assert_eq!(hints(olga, "fornax"), vec!["derek@fornax.test"]);
 
-        let mut names = store.shared_names(&["BANK@partner.test".into(), "noname@partner.test".into(), "derek@fornax.test".into(), "x@y.test".into()]).unwrap();
+        let mut names = store.shared_names("", &["BANK@partner.test".into(), "noname@partner.test".into(), "derek@fornax.test".into(), "x@y.test".into()]).unwrap();
         names.sort();
         assert_eq!(names, vec![("bank@partner.test".to_string(), "Partner Bank".to_string()), ("derek@fornax.test".to_string(), "derek".to_string())]);
-        assert!(store.shared_names(&[]).unwrap().is_empty());
+        assert!(store.shared_names("", &[]).unwrap().is_empty());
 
-        assert_eq!(store.directory_cards().unwrap().len(), 4);
+        assert_eq!(store.directory_cards("").unwrap().len(), 4);
+    }
+
+    #[test]
+    fn a_host_customer_has_a_directory_of_their_own() {
+        let store = Store::open_in_memory().unwrap();
+        let anna = store.create_mailbox_user("anna@firma.de", false).unwrap();
+        let bob = store.create_mailbox_user("bob@firma.de", false).unwrap();
+        let eve = store.create_mailbox_user("eve@other.de", false).unwrap();
+        mailbox(&store, anna, "anna@firma.de");
+        mailbox(&store, bob, "bob@firma.de");
+        mailbox(&store, eve, "eve@other.de");
+
+        // The same supplier, written down by two customers: two records, each sees one.
+        let mine = store.save_shared(anna, false, None, "sales@supplier.test", "Supplier", "", "").unwrap();
+        store.save_shared(eve, false, None, "sales@supplier.test", "Their supplier", "", "").unwrap();
+
+        let emails = |space: &str| store.directory(space, "").unwrap().into_iter().map(|e| e.email).collect::<Vec<_>>();
+        assert_eq!(emails("firma.de"), vec!["anna@firma.de", "bob@firma.de", "sales@supplier.test"]);
+        assert_eq!(emails("other.de"), vec!["eve@other.de", "sales@supplier.test"]);
+        assert_eq!(store.directory("other.de", "").unwrap().iter().find(|e| e.id != 0).unwrap().name, "Their supplier");
+
+        // Suggestions stay inside too.
+        assert!(store.suggest_shared(eve, "firma", 8).unwrap().is_empty());
+        // Nobody from another space edits or removes the record, not even by its number.
+        assert!(store.save_shared(eve, false, Some(mine), "sales@supplier.test", "Mine now", "", "").is_err());
+        assert!(store.drop_shared(eve, true, mine).unwrap().is_none());
+        assert!(store.shared_by_id(mine).unwrap().is_some());
+        // Removed and brought back: it returns to its own space.
+        let gone = store.drop_shared(anna, false, mine).unwrap().unwrap();
+        store.restore_shared(&gone).unwrap();
+        assert_eq!(emails("firma.de").len(), 3);
+        assert_eq!(emails("other.de").len(), 2);
     }
 }

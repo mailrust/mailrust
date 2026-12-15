@@ -3745,7 +3745,7 @@
 
   // Screens with the shared shell.
   const SCREENS = ['/mail', '/today', '/calendar', '/contacts', '/tasks', '/subscriptions', '/settings', '/outreach', '/delivery',
-    '/mailings', '/mailings/issue', '/admin', '/analytics'];
+    '/mailings', '/mailings/issue', '/admin', '/analytics', '/agents', '/licenses'];
   // What scrolls on screen: wherever it stood, it will return there.
   const SCROLLERS = ['[data-list]', '[data-book]', '.page', '.week__list'];
 

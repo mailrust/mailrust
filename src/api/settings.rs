@@ -366,7 +366,8 @@ fn build(
         .filter(|id| accounts.iter().any(|a| a.id == *id))
         .or_else(|| accounts.first().map(|a| a.id));
 
-    let users = state.store.list_users().unwrap_or_default();
+    // Whom a mailbox can be shared with: in hosting mode, one's own space only.
+    let users = state.store.people_for(user).unwrap_or_default();
 
     let rows: Vec<AccountRow> = accounts
         .iter()
@@ -499,7 +500,7 @@ fn build(
 
     let people: Vec<UserRow> = state
         .store
-        .list_users()?
+        .people_for(user)?
         .into_iter()
         .map(|u| UserRow {
             me: u.id == user.id,
@@ -672,6 +673,8 @@ fn build(
         // a button that will answer "no rights" is a promise the
         // interface does not keep.
         is_admin => matches!(user.role, crate::store::models::Role::Admin),
+        // Signs in with the mailbox: the password is the mailbox's, changed at the host.
+        mailbox_person => user.mailbox,
         security => security,
         grants => grants,
         api => api,
@@ -1325,7 +1328,7 @@ pub async fn account_action(
 /// Together with the mailbox goes everything left of it outside the database: the live
 /// connection and the downloaded emails on disk. A disconnected mailbox must not
 /// leave correspondence behind. On the mail server the emails stay.
-async fn disconnect(state: &AppState, owner_id: i64, account_id: i64) -> anyhow::Result<()> {
+pub(super) async fn disconnect(state: &AppState, owner_id: i64, account_id: i64) -> anyhow::Result<()> {
     state.store.delete_account(owner_id, account_id)?;
 
     state.imap.forget(account_id).await;

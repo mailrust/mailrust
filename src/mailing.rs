@@ -1564,6 +1564,18 @@ pub async fn pass(store: &Store, key: &MasterKey, runs: &mut HashMap<i64, Run>) 
         if room == 0 {
             continue;
         }
+        // Hosting mode: a customer's mailbox sends no more than its emails for the day;
+        // the issue goes on tomorrow from where it stopped.
+        let room = match crate::hosting::sends_left(store, account.id) {
+            Some(left) if left < room => {
+                run.pace.give_back(room - left);
+                if left == 0 {
+                    continue;
+                }
+                left
+            }
+            _ => room,
+        };
 
         // Links are those recorded at launch: clicks go by their numbers,
         // and they cannot be renumbered on the fly.
@@ -1590,6 +1602,7 @@ pub async fn pass(store: &Store, key: &MasterKey, runs: &mut HashMap<i64, Run>) 
         let handed = match delivered {
             Ok(handed) => {
                 run.down_since = None;
+                crate::hosting::spent(store, account.id, handed.iter().filter(|h| matches!(h, Handed::Accepted)).count());
                 handed
             }
             Err(e) => {
@@ -1977,6 +1990,15 @@ pub async fn series_pass(store: &Store, key: &MasterKey, runs: &mut HashMap<i64,
     for account_id in boxes {
         let Some(account) = accounts.iter().find(|account| account.id == account_id) else { continue };
         let group: Vec<&SeriesLetter> = letters.iter().filter(|letter| letter.account_id == account_id).collect();
+        // Hosting mode: a customer's mailbox that used up its day sends the series
+        // tomorrow.
+        if !crate::hosting::may_send(store, account_id) {
+            for letter in &group {
+                store.series_postpone(letter.subscriber_id, crate::hosting::tomorrow())?;
+                runs.entry(letter.delivery.issue_id).or_default().pace.give_back(1);
+            }
+            continue;
+        }
         let prepared: Vec<&Prepared> = group.iter().map(|letter| &letter.prepared).collect();
 
         let delivered = match crate::mailops::smtp_config(store, key, account) {
@@ -1985,6 +2007,7 @@ pub async fn series_pass(store: &Store, key: &MasterKey, runs: &mut HashMap<i64,
         };
         match delivered {
             Ok(handed) => {
+                crate::hosting::spent(store, account_id, handed.iter().filter(|h| matches!(h, Handed::Accepted)).count());
                 let (gone, stopped) = series_settle_batch(store, runs, &group, &handed)?;
                 sent += gone;
                 halted.extend(stopped);

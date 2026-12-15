@@ -521,7 +521,7 @@ fn person_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Person> {
 /// A full check by the standard is harmful here: it lets through what should not be in
 /// an address book and rejects live addresses. We only need
 /// not to litter the list with garbage like `noreply` without a domain.
-pub(super) fn looks_like_address(value: &str) -> bool {
+pub(crate) fn looks_like_address(value: &str) -> bool {
     let Some((user, domain)) = value.split_once('@') else {
         return false;
     };

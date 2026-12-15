@@ -297,7 +297,9 @@
                   {# Mailbox access. The list is short and lives right here:
                      looking for it on a separate screen would have to be done for each
                      mailbox. #}
-                  {% if is_admin or account.people | length > 1 %}
+                  {# A hosting customer has no admin of their own: they share with their
+                     colleagues themselves, from the first one. #}
+                  {% if is_admin or account.people | length > 1 or (mailbox_person and account.outsiders) %}
                   <details class="fold">
                     <summary class="fold__head">
                       {{ ui.icon("chevron-right") }}<span>{{ t.access_title }}</span>
@@ -992,6 +994,10 @@
            the passwords of everything else. #}
         {% call section("security", t.security_title, t.security_hint) %}
           <h3 class="section__sub">{{ t.password_title }}</h3>
+          {% if mailbox_person %}
+          {# Hosting mode: the password is the mailbox's own. #}
+          <p class="section__hint">{{ t.password_mailbox }}</p>
+          {% else %}
           <form class="form" method="post" action="/settings/password">
             <div class="form__row">
               {{ ui.field(t.password_current, "current", "", "password", "", "", true, false, "current-password") }}
@@ -999,6 +1005,7 @@
             </div>
             <div class="form__foot"><button class="btn btn--outline" type="submit">{{ t.password_change }}</button></div>
           </form>
+          {% endif %}
 
           {# A passkey is sign-in without a password: the device signs our
              challenge after a fingerprint or a PIN. The list is in plain view: a foreign

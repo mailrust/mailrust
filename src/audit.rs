@@ -78,6 +78,10 @@ pub const GROUPS: &[(&str, &[&str])] = &[
             "agents_policy",
         ],
     ),
+    (
+        "hosting",
+        &["hosting_set", "brand_set", "hosting_key", "hosting_mailbox_added", "hosting_mailbox_changed", "hosting_mailbox_removed", "hosting_mailbox_refused"],
+    ),
     ("sending", &["issue_sent", "campaign_started", "campaign_stopped", "campaign_shared", "link_set", "link_dropped"]),
     (
         "system",

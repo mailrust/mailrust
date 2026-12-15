@@ -1,6 +1,6 @@
 {
-  "meta_title": "Self-hosted email client for teams, with newsletters and sequences | mailrust",
-  "meta_description": "A self-hosted email client for teams with newsletters, follow-up sequences and deliverability built in. One binary on your server. Claude and ChatGPT connect over MCP with the rights you give them.",
+  "meta_title": "Self-Hosted Email Client for Teams | Open Source | mailrust",
+  "meta_description": "Self-hosted email client for teams: one inbox for every mailbox, with newsletters and sequences built in. Open source, one binary on your own server.",
   "skip": "Skip to content",
   "nav_product": "Product",
   "nav_agents": "AI agents",
@@ -10,7 +10,8 @@
     ["Email management", "/email-management-software", "Shared inbox, assignments and rules"],
     ["Email marketing", "/self-hosted-email-marketing", "Newsletters and sequences"],
     ["AI agents", "/ai-agents", "Claude and ChatGPT over MCP"],
-    ["Hosting providers", "/hosting", "Webmail for your customers"],
+    ["Webmail for hosting providers", "/hosting", "Your brand, billed per mailbox"],
+    ["White label email marketing", "/white-label-email-marketing", "Resell newsletters under your brand"],
     ["Free email tools", "/tools", "SPF, DKIM, DMARC and blacklists"],
     ["Security", "/security", "What keeps the mail safe"],
     ["Install", "/install", "One command on a Linux server"]
@@ -18,27 +19,31 @@
   "nav_docs": "Docs",
   "nav_install": "Install",
   "nav_menu": "Menu",
+  "nav_github": "mailrust on GitHub",
   "theme_toggle": "Switch between light and dark",
   "copy_label": "Copy",
   "copied_label": "Copied",
-  "hero_eyebrow": "Self-hosted email client · one binary · Rust",
+  "hero_eyebrow": "Self-Hosted Email Client for Teams",
   "hero_title": [
     "Email that",
     "hears back."
   ],
-  "hero_lead": "Team mail, newsletters and sequences in one app on your own server. When someone answers, their sequence stops, the reply lands in your inbox, and an AI agent can draft the answer for your approval.",
+  "hero_lead": "A self-hosted email client for teams: mail, newsletters and sequences in one open source app on your own server. When someone answers, their sequence stops, the reply lands in your inbox, and an AI agent can draft the answer for your approval.",
   "hero_labels": [
-    "001 / Mail system",
+    "001 / Open source",
     "Inbox / mailrust",
     "SMTP → inbox → reply"
   ],
   "hero_no_signup": "No sign-up",
   "hero_offer": [
-    "Mail client free",
+    [
+      "Mail client free and open source",
+      "/open-source-email-client"
+    ],
     "Business 14 days free"
   ],
   "hero_address": "mail.yourcompany.com",
-  "hero_shot_alt": "The mailrust inbox: every mailbox of the team in one list",
+  "hero_shot_alt": "Self-hosted email client: the mailrust inbox with every team mailbox in one list",
   "band_label": "Live / mail log",
   "band_lines": [
     "250 2.0.0 OK queued",
@@ -249,7 +254,7 @@
   "self_facts": [
     [
       "One static binary",
-      "No runtime, no containers required, no database server. Copy it, run it, done."
+      "No runtime, no containers required, no database server. Copy it, run it, done. The download is 19 MB."
     ],
     [
       "HTTPS by itself",
@@ -262,6 +267,14 @@
     [
       "Your data stays yours",
       "The mail index, contacts and settings live in one file on your disk. A copy is taken before every database upgrade."
+    ],
+    [
+      "Big mailboxes",
+      "The mail list of a mailbox with 200,000 emails opens in 48 ms."
+    ],
+    [
+      "Tested on every release",
+      "Each release starts on clean Alpine, Debian, Ubuntu and AlmaLinux, and passes over 600 code tests and 2,000 checks against a real mail server."
     ]
   ],
   "pricing_kicker": "Pricing",
@@ -326,9 +339,10 @@
   "billing_year_note": "2 months free",
   "billing_month": "Monthly",
   "pricing_note": "Every installation can try Business free for 14 days. When a license ends, mail keeps working: only the paid modules and updates stop. Payments run through Polar, our merchant of record; your key arrives by email and renews by itself while the subscription is active.",
-  "pricing_partners": "Hosting provider? Sell Business to your customers, billed per active mailbox, under your brand.",
-  "pricing_partners_cta": "Talk to us",
-  "pricing_partners_href": "mailto:support@mailrust.com?subject=mailrust%20for%20hosting%20providers",
+  "pricing_partners": "Hosting provider? Mail for your customers is free; Business under your brand costs $4 a mailbox a month for the first 100, $3 up to 500 and $2 up to 1,000, billed by the busiest day of the month.",
+  "pricing_partners_cta": "Become a partner",
+  "pricing_partners_href": "/buy?plan=hosting&interval=month",
+  "pricing_partners_more": "How it works",
   "faq_kicker": "Questions",
   "faq_title": ["Asked before", "you buy."],
   "faq": [
@@ -375,7 +389,7 @@
           "/ai-agents"
         ],
         [
-          "Hosting",
+          "Webmail for hosting providers",
           "/hosting"
         ],
         [
@@ -389,11 +403,48 @@
       ]
     ],
     [
+      "Solutions",
+      [
+        [
+          "Shared inbox software",
+          "/shared-inbox-software"
+        ],
+        [
+          "Team inbox software",
+          "/team-inbox-software"
+        ],
+        [
+          "Drip campaign software",
+          "/drip-campaign-software"
+        ],
+        [
+          "Self-hosted email client",
+          "/self-hosted-email-client"
+        ],
+        [
+          "Gmail MCP server",
+          "/gmail-mcp-server"
+        ],
+        [
+          "Email MCP server",
+          "/email-mcp-server"
+        ],
+        [
+          "White label email marketing",
+          "/white-label-email-marketing"
+        ]
+      ]
+    ],
+    [
       "Resources",
       [
         [
           "Docs",
           "/docs"
+        ],
+        [
+          "Open source",
+          "/open-source-email-client"
         ],
         [
           "Install",
@@ -429,6 +480,10 @@
           "/account"
         ],
         [
+          "GitHub",
+          "https://github.com/mailrust/mailrust"
+        ],
+        [
           "Contact",
           "mailto:mailrust@mailrust.com"
         ]
@@ -437,14 +492,14 @@
   ],
   "foot_line": "Team email, newsletters and sequences on your own server.",
   "foot_made": "Made in Rust",
-  "ag_meta_title": "MCP email server: connect Claude and ChatGPT to your mail | mailrust",
-  "ag_meta_description": "Connect Claude, ChatGPT, Cursor or your own agent to your email, newsletters and sequences over MCP. Rights per area and per mailbox, approval before sending, an audit log.",
-  "ag_kicker": "MCP email server",
+  "ag_meta_title": "AI Agents for Your Email over MCP: Claude, ChatGPT, Cursor | mailrust",
+  "ag_meta_description": "AI agents for your email, newsletters and sequences: connect Claude, ChatGPT or Cursor over MCP, with rights per mailbox and approval before sending.",
+  "ag_kicker": "AI agents for email",
   "ag_title": [
-    "Give AI your mail.",
-    "Keep the keys."
+    "AI agents",
+    "for your mail."
   ],
-  "ag_lead": "mailrust is an MCP server for your email, newsletters and sequences. Claude, ChatGPT, Cursor or your own agent works inside it, with the rights you set for each area and each mailbox.",
+  "ag_lead": "AI agents get into your email, newsletters and sequences through the mailrust MCP server. Claude, ChatGPT, Cursor or your own agent works inside it, with the rights you set for each area and each mailbox.",
   "ag_steps_kicker": "Connect",
   "ag_steps_title": [
     "Two ways in.",
@@ -612,14 +667,14 @@
     "Rights decide",
     "An agent sees only the tools its rights allow. Ask for more, and the person decides."
   ],
-  "in_meta_title": "Install mailrust on your server",
-  "in_meta_description": "One command installs mailrust on a Linux server with systemd: behind your web server or with HTTPS of its own. Signed updates with rollback.",
+  "in_meta_title": "Install mailrust on Your Linux Server | mailrust",
+  "in_meta_description": "Install mailrust with one command on a Linux server with systemd: behind your web server or with HTTPS of its own. Signed updates with rollback.",
   "in_kicker": "Install",
   "in_title": [
-    "Up and running",
+    "Install mailrust",
     "in a minute."
   ],
-  "in_lead": "mailrust is one static program. The installer puts it on a Linux server with systemd, starts it and prints a link where you finish setup in the browser.",
+  "in_lead": "Install mailrust with one command. It is one static program: the installer puts it on a Linux server with systemd, starts it and prints a link where you finish setup in the browser.",
   "in_ways_kicker": "Three ways",
   "in_ways_title": [
     "Your proxy,",
@@ -735,7 +790,7 @@
       "An official image is on the way."
     ]
   ],
-  "se_meta_title": "Security: how mailrust protects your mail",
+  "se_meta_title": "Security: How mailrust Protects Your Mail | mailrust",
   "se_meta_description": "Your server and your data. Passwords hashed with argon2id, mailbox secrets encrypted, mail rendered in a sandbox, a full audit log and signed updates.",
   "se_kicker": "Security",
   "se_title": [
@@ -854,71 +909,38 @@
       ]
     ]
   ],
-  "ho_meta_title": "mailrust for hosting providers: more than Roundcube",
-  "ho_meta_description": "Give your customers a modern webmail on the mail server you already run, and sell newsletters, sequences, deliverability and AI agents per mailbox.",
+  "ho_meta_title": "Webmail for Hosting Providers: Your Brand, Billed per Mailbox | mailrust",
+  "ho_meta_description": "Webmail for hosting providers on your own mail server: customers sign in with their mailbox, under your brand. Mail is free; Business is resold per mailbox.",
   "ho_kicker": "For hosting providers",
-  "ho_title": [
-    "More than",
-    "Roundcube."
-  ],
-  "ho_lead": "mailrust connects to the mail server you already run. Your customers get a modern webmail, and the business tools become something you sell per mailbox: newsletters, sequences, deliverability, AI agents.",
+  "ho_title": ["Webmail for", "hosting providers."],
+  "ho_lead": "Webmail for hosting providers has to work with the mail server you already run. mailrust connects to it over IMAP and SMTP, and customers sign in with their mailbox address and password, under your brand. The mail is free, and the business tools are what you resell per mailbox.",
   "ho_now_kicker": "Works today",
   "ho_now_title": [
     "Install it",
     "next to your mail."
   ],
-  "ho_now": [
-    [
-      "Your mail server",
-      "Any IMAP and SMTP server: Dovecot, Postfix, Exim, the panel's own. Nothing to migrate."
-    ],
-    [
-      "Gmail and Microsoft 365",
-      "Customers on Google or Microsoft connect with OAuth, no app passwords."
-    ],
-    [
-      "One binary per server",
-      "One command to install, HTTPS on its own or behind your proxy, signed updates."
-    ],
-    [
-      "An admin console",
-      "People and mailboxes, an audit log, retention rules, single sign-on and a switch for AI agents."
-    ]
-  ],
+  "ho_now": [["Your mail server", "Any IMAP and SMTP server: Dovecot, Postfix, Exim, the panel's own. Nothing to migrate; a mailbox of 200,000 emails opens in 48 ms."], ["Gmail and Microsoft 365", "Customers on Google or Microsoft connect with OAuth, no app passwords."], ["One binary per server", "One command to install, HTTPS on its own or behind your proxy, signed updates. Each release passes over 600 code tests and 2,000 checks against a real mail server."], ["An admin console", "People and mailboxes, an audit log, retention rules, single sign-on and a switch for AI agents."], ["Sign in with the mailbox", "The mailbox address and its password, checked by your mail server. No second account to create."], ["Your brand", "Your name, your colour and your logo on every screen, on the sign-in page and in the app on the phone."], ["A space per customer", "Each customer domain in its own space: its people, shared mailboxes and directory, invisible to the others."], ["Provisioning API", "Add, suspend and remove mailboxes and turn Business on per mailbox from your billing. Usage to bill in one request."]],
+  "ho_price_kicker": "Partner pricing",
+  "ho_price_title": ["Priced per mailbox,", "in steps."],
+  "ho_price_lead": "Partner pricing counts your staff mailboxes and the customer mailboxes with Business on. Each step is priced on its own, like a tax scale, so 40 mailboxes cost $160 a month, 300 cost $1,000 and 1000 cost $2,600.",
+  "ho_price": [["Free", "Customer mailboxes with mail only, however many there are"], ["First 100 mailboxes", "$4 each a month"], ["101 to 500", "$3 each a month"], ["501 to 1000", "$2 each a month"], ["Over 1000", "A price we agree with you"], ["The bill", "The highest day of the month, charged to your card at its end"]],
   "ho_next_kicker": "In progress",
-  "ho_next_title": [
-    "Built for",
-    "resellers."
-  ],
-  "ho_next": [
-    [
-      "Your brand",
-      "Your logo, your colors and your domain on the client your customers see."
-    ],
-    [
-      "Tenants",
-      "Each customer in its own space, invisible to the others, with its own administrators."
-    ],
-    [
-      "Sign in with the mailbox",
-      "The mailbox address and its password, no second account to create."
-    ],
-    [
-      "Panel modules",
-      "FastPanel first, then ISPmanager, cPanel, Plesk and DirectAdmin: a button in the panel opens the mail."
-    ],
-    [
-      "Provisioning API",
-      "Create, suspend and remove mailboxes from your billing."
-    ]
-  ],
+  "ho_next_title": ["Inside", "your panel."],
+  "ho_next": [["Panel modules", "FastPanel first, then ISPmanager, cPanel, Plesk and DirectAdmin: a button in the panel opens the mail."]],
+  "ho_faq_kicker": "Questions",
+  "ho_faq_title": ["What hosting providers", "ask first."],
+  "ho_faq": [["Does customer mail stop if the partner key ends?", "No. Sign-in with the mailbox, the mail itself and the spaces work without a key. Your brand, the hosting API and Business stop after 7 days of grace."], ["Does mail go through mailrust.com?", "No. mailrust runs on your server and talks to your mail server. Once an hour it sends mailrust.com one number: how many mailboxes the license counts."], ["Which mail servers work?", "Any IMAP and SMTP server, such as Dovecot, Postfix and Exim, including the ones control panels install. A domain on another server of yours gets its own server setting."], ["How do I bill my customers?", "Your billing turns Business on and off per mailbox through the hosting API and reads usage in one request. What you charge your customers is up to you."], ["Can I try it before paying?", "Yes. Install it and turn hosting mode on: sign-in with the mailbox and the mail work without a key. The partner key adds the brand, the API and Business, and nothing is charged until the end of the month."], ["Is there a contract?", "No. You sign up online with a card and can cancel in the billing portal. Over 1000 mailboxes we agree the terms with you."]],
+  "ho_more_kicker": "More for hosts",
+  "ho_more_title": ["Where to", "go next."],
+  "ho_more": [["White label email marketing", "/white-label-email-marketing", "Newsletters and sequences under your brand, resold per mailbox."], ["Roundcube alternative", "/alternatives/roundcube", "What changes when mailrust replaces Roundcube."], ["Zimbra alternative", "/alternatives/zimbra", "Keep the mail server, change the client."], ["Hosting mode docs", "/docs/admin/hosting", "Setup, spaces, limits and partner billing."]],
   "ho_terms_kicker": "Partner terms",
   "ho_terms_title": [
     "Pay for what",
     "your customers use."
   ],
-  "ho_terms_lead": "The webmail is free for every mailbox. The business tools are billed per active mailbox each month, at a wholesale price you resell with your margin. We are looking for the first hosting partners: the pilot is free.",
+  "ho_terms_lead": "Mail is free for every customer mailbox and never stops, even if a license ends. Your brand, the provisioning API and Business per mailbox come with a partner key. Sign up online and the key arrives at once. At the end of each month your card pays for that month's highest day: your staff mailboxes and the customer mailboxes with Business, which you resell with your margin. No contract, no invoices. Over 1000 mailboxes we agree the price with you.",
   "ho_terms_cta": "Talk to us",
+  "ho_join": "Become a partner",
   "docs_title": "Docs",
   "docs_search": "Search the docs",
   "docs_nothing": "Nothing found",
@@ -967,14 +989,14 @@
   "account_renew": "Renew",
   "account_renew_mail": "mailto:mailrust@mailrust.com?subject=Renew%20my%20mailrust%20license",
   "account_help": "Questions about a license? Write to mailrust@mailrust.com.",
-  "em_meta_title": "Self-hosted email marketing with sequences | mailrust",
-  "em_meta_description": "Newsletters and email sequences on your own server, inside your team's mail. Sequences start on signup, a tag or a click and stop on reply. Move from Mailchimp, Brevo, Kit or MailerLite with your unsubscribes kept.",
+  "em_meta_title": "Self-Hosted Email Marketing with Sequences | mailrust",
+  "em_meta_description": "Self-hosted email marketing: newsletters and sequences inside your team's mail, stopped by a reply. Move from Mailchimp, Brevo, Kit or MailerLite.",
   "em_kicker": "Self-hosted email marketing",
   "em_title": [
-    "Newsletters and sequences",
-    "that see the replies."
+    "Self-hosted",
+    "email marketing."
   ],
-  "em_lead": "mailrust is your team's mail client and your email marketing in one app on your own server. Replies to your newsletters and follow-ups land in the same inbox, a reply stops that person's sequence, and someone on your team answers it.",
+  "em_lead": "Self-hosted email marketing puts your newsletters and sequences on your own server, inside your team's mail client. Replies to your newsletters and follow-ups land in the same inbox, a reply stops that person's sequence, and someone on your team answers it.",
   "em_starts_kicker": "Sequences",
   "em_starts_title": [
     "They start",
@@ -1088,9 +1110,10 @@
   ],
   "em_cta_lead": "Install it next to your mail, import your list and send the first issue the same day. The mail client is free; newsletters and sequences are part of Business.",
   "pr_meta_title": "Pricing: Free Email Client, Business per Mailbox | mailrust",
-  "pr_meta_description": "Pricing for mailrust: the self-hosted mail client is free for any number of mailboxes. Business adds newsletters, sequences and AI agents per mailbox.",
+  "pr_meta_description": "mailrust pricing: the self-hosted mail client is free for any number of mailboxes. Business adds newsletters, sequences and AI agents per mailbox.",
   "pr_kicker": "Pricing",
-  "pr_lead": "The mail client is free for any number of mailboxes. Business is priced per mailbox, gets cheaper as you add more, and every installation can try it free for 14 days.",
+  "pr_title": ["mailrust", "pricing."],
+  "pr_lead": "mailrust pricing in short: the mail client is free for any number of mailboxes. Business is priced per mailbox, gets cheaper as you add more, and every installation can try it free for 14 days.",
   "mg_meta_title": "Email Management Software for Teams, Self-Hosted | mailrust",
   "mg_meta_description": "Email management software for teams: shared mailboxes, assignments, notes, rules and snooze in one inbox on your own server. The mail client is free.",
   "mg_kicker": "Email management software",
@@ -1117,7 +1140,7 @@
   "mg_cta_lead": "Run the installer on a Linux server, connect your mailboxes and share them with the team. The mail client is free.",
   "compare_more": "The full comparison",
   "final_kicker": "mailrust / for teams",
-  "final_note": "Mail client free · Business 14 days free",
+  "final_note": "Mail client free and open source · Business 14 days free",
   "checkup_domain": "Domain",
   "checkup_placeholder": "example.com",
   "checkup_selector": "DKIM selector (optional)",
@@ -1142,12 +1165,17 @@
     "dmarc": "DMARC record",
     "dkim": "DKIM keys",
     "lists": "Blacklists",
-    "more": "More records"
+    "more": "More records",
+    "bimi": "BIMI record",
+    "ptr": "Reverse records (PTR)"
   },
   "checkup_cols": {
     "pref": "Priority",
     "host": "Server",
-    "ips": "Addresses"
+    "ips": "Addresses",
+    "ip": "Address",
+    "ptr": "PTR name",
+    "back": "Leads back"
   },
   "checkup_lookups": "{value} of 10 DNS lookups",
   "checkup_common": "common selectors tried",
@@ -1164,6 +1192,24 @@
   "checkup_yes": "Published",
   "checkup_no": "Not published",
   "checkup_cached": "Records are read live from DNS. The same domain is answered from memory for five minutes.",
+  "checkup_target": "IP address or domain",
+  "checkup_target_hint": "203.0.113.7 or example.com",
+  "checkup_yes_back": "Yes",
+  "checkup_no_back": "No",
+  "checkup_ptr_from_mx": "Addresses of the domain's mail servers: {value}.",
+  "checkup_bimi_tags": {"v": "Version", "l": "Logo: an SVG file over HTTPS", "a": "Mark certificate: VMC or CMC"},
+  "headers_field": "Email headers",
+  "headers_placeholder": "Delivered-To: you@example.com\nReceived: from mail.example.org …\nAuthentication-Results: …\nFrom: …",
+  "headers_go": "Analyze headers",
+  "headers_private": "Read in memory, never stored",
+  "headers_title": "Header analysis",
+  "headers_total": "{value} from sending to delivery",
+  "headers_parts": {"route": "Route, oldest first", "auth": "Authentication", "summary": "Headers"},
+  "headers_cols": {"from": "From", "by": "By", "with": "Protocol", "delay": "Delay"},
+  "headers_no_auth": "No Authentication-Results header. Headers copied on the sender's side have none; copy them from the received email.",
+  "headers_names": {"from": "From", "to": "To", "subject": "Subject", "date": "Date", "reply-to": "Reply-To", "return-path": "Return-Path", "message-id": "Message-ID"},
+  "headers_kept": "The headers are read on our server, in memory, for this one answer. They are not stored and not logged.",
+  "headers": {"empty": ["No headers found", "The text does not look like email headers. Copy the full original: in Gmail, Show original; in Outlook, View message source."], "spf_pass": ["SPF passed: {value}", "The sending server is allowed to send for this domain."], "spf_fail": ["SPF did not pass: {value}", "The sending server is not in the domain's SPF record: a forgery, or a service missing from the record."], "spf_none": ["SPF gave no answer: {value}", "The domain has no SPF record, or the record says nothing about this server."], "dkim_pass": ["DKIM passed: {value}", "The email was signed and not changed on the way."], "dkim_fail": ["DKIM did not pass: {value}", "The signature is missing or broken: the email was changed, or the key in DNS does not match."], "dkim_none": ["Not signed with DKIM", "No DKIM signature was checked. Most mail services sign every email."], "dmarc_pass": ["DMARC passed: {value}", "SPF or DKIM passed for the domain in From, so the sender is confirmed."], "dmarc_fail": ["DMARC did not pass: {value}", "Neither SPF nor DKIM confirmed the domain in From. Treat the email with care."], "dmarc_none": ["No DMARC verdict: {value}", "The domain in From has no DMARC record, so nothing ties From to the real sender."], "no_results": ["No authentication results", "These headers carry no Authentication-Results. Copy them from the received email, not from the sent one."], "reply_to": ["Replies go to another domain: {value}", "Reply-To differs from the From domain. Normal for some services, and a common trick in phishing."], "dkim_unaligned": ["Signed by another domain: {value}", "The DKIM signature is not from the From domain. DMARC then relies on SPF alone."], "slow_hop": ["Held {value}", "One server kept the email for five minutes or more: a queue, a filter or a retry."], "delivered": ["Delivered in {value}", "From the Date header, or the first server, to the last server."], "spam_flag": ["Marked as spam", "A spam filter on the way set X-Spam-Flag or X-Spam-Status to yes."], "hops": ["{value} servers on the way", "Each Received header is one server. The route is below, oldest first."]},
   "checkup_tags": {
     "v": "Version",
     "p": "Policy for the domain",
@@ -1182,7 +1228,10 @@
     "domain": "That does not look like a domain. Type a name such as example.com, or an email address.",
     "selector": "A selector has only letters, digits, dots, dashes and underscores.",
     "visitor": "You have run many checks this hour. Results for domains you already checked still open; new ones will work again within the hour.",
-    "site": "Too many checks are running on the site right now. Try again in a few minutes."
+    "site": "Too many checks are running on the site right now. Try again in a few minutes.",
+    "private": "That is a private address. Only public addresses have reverse records that others can see.",
+    "target": "Type an IP address such as 203.0.113.7, or a domain such as example.com.",
+    "headers": "Paste the headers of an email first: in Gmail, Show original; in Outlook, View message source."
   },
   "checkup": {
     "mx_missing": [
@@ -1276,12 +1325,60 @@
     "mta_sts_missing": [
       "No MTA-STS",
       "Optional: it makes other servers use encryption when they deliver to you."
+    ],
+    "bimi_missing": [
+      "No BIMI record",
+      "Optional: BIMI shows your logo next to your emails in Gmail, Yahoo and Apple Mail. It is a TXT record at default._bimi under your domain."
+    ],
+    "bimi_found": [
+      "BIMI logo at {value}",
+      "The record points to an SVG logo over HTTPS. Mail services fetch the file and check its format themselves."
+    ],
+    "bimi_logo_missing": [
+      "BIMI record without a logo",
+      "The l= tag is empty or missing, so there is nothing to show. Put the HTTPS address of your SVG logo there."
+    ],
+    "bimi_logo_https": [
+      "Logo not served over HTTPS",
+      "Mail services fetch the logo only over HTTPS. The record says: {value}"
+    ],
+    "bimi_logo_svg": [
+      "Logo is not an .svg file",
+      "BIMI takes an SVG in the Tiny Portable/Secure profile. This address does not end in .svg: {value}"
+    ],
+    "bimi_vmc": [
+      "Mark certificate at {value}",
+      "The a= tag points to a VMC or CMC. Gmail shows the logo only with one of them, Apple Mail only with a VMC."
+    ],
+    "bimi_no_vmc": [
+      "No mark certificate",
+      "Without a VMC or CMC in the a= tag, Gmail and Apple Mail do not show the logo. Yahoo can show it for senders with a good reputation."
+    ],
+    "bimi_dmarc_weak": [
+      "DMARC does not enforce",
+      "BIMI needs DMARC at p=quarantine or p=reject on all mail, with pct at 100. Until then the logo is not shown."
+    ],
+    "ptr_ok": [
+      "{value}",
+      "The address has a reverse record, and the name points back to the same address."
+    ],
+    "ptr_none": [
+      "No address to look up",
+      "The domain has no public mail server address. Type the IP address of the server that sends your mail."
+    ],
+    "ptr_ip_missing": [
+      "No reverse record for {value}",
+      "Gmail, Outlook and other receivers distrust mail from an address without PTR. The owner of the address sets it: your hosting provider or ISP."
+    ],
+    "ptr_ip_mismatch": [
+      "{value} does not lead back",
+      "The PTR name does not resolve to the same address, so receivers cannot confirm it. Ask the owner of the address to fix the pair."
     ]
   },
   "landings": {
     "/gmail-mcp-server": {
       "meta_title": "Gmail MCP Server for Claude and ChatGPT, Self-Hosted | mailrust",
-      "meta_description": "Gmail MCP server on your own server: Claude, ChatGPT and Cursor search, read and draft your Gmail with the rights you give, and every email waits for your approval.",
+      "meta_description": "Gmail MCP server on your own server: Claude, ChatGPT and Cursor search, read and draft your Gmail with the rights you give; every email waits for approval.",
       "n": "009",
       "label": "Gmail MCP",
       "kicker": "Gmail MCP server",
@@ -1291,6 +1388,17 @@
       ],
       "lead": "A Gmail MCP server lets Claude, ChatGPT or Cursor search, read and answer your Gmail. mailrust is that server, running on your own machine: it connects to Gmail and gives each AI agent only the mailboxes and rights you choose. Every email an agent writes waits for your approval.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "The rights",
+          "title": [
+            "Choose what",
+            "the agent may touch."
+          ],
+          "lead": "Mailboxes, reading, sending and a daily limit are set per agent before it gets its key.",
+          "shot": "agent-new",
+          "alt": "Gmail MCP server: giving an AI agent rights to a Gmail mailbox in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -1471,8 +1579,8 @@
             "one list."
           ],
           "lead": "Share a mailbox once and it appears in each teammate's inbox, next to their own mail.",
-          "shot": "mail",
-          "alt": "Shared inbox software: the mailrust inbox with shared and personal mailboxes in one list",
+          "shot": "access",
+          "alt": "Shared inbox software: who can read and who can work in a shared mailbox in mailrust",
           "facts": [
             [
               "Read",
@@ -1605,6 +1713,17 @@
       ],
       "lead": "A Gmail shared inbox lets several people answer one Google Workspace address, such as support@, from their own accounts. mailrust connects that Gmail mailbox and adds what a team needs: an owner for each email, private notes and a line that shows who is replying. Your mail stays in Gmail, and mailrust runs on your server.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "The shared mailbox",
+          "title": [
+            "One mailbox,",
+            "the whole team."
+          ],
+          "lead": "A Gmail or Google Workspace address everyone on the team reads; each email shows who has it.",
+          "shot": "shared",
+          "alt": "Gmail shared inbox: a shared team mailbox open in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -1754,7 +1873,7 @@
     },
     "/collaborative-email-client": {
       "meta_title": "Collaborative Email Client for Teams, Self-Hosted | mailrust",
-      "meta_description": "A collaborative email client: personal and shared mailboxes in one app, with assignments, team notes and who-is-replying. Self-hosted on your server; the client is free.",
+      "meta_description": "A collaborative email client: personal and shared mailboxes in one app, with assignments, team notes and who-is-replying. Self-hosted; the client is free.",
       "n": "012",
       "label": "Collaborative email",
       "kicker": "Collaborative email client",
@@ -1772,8 +1891,8 @@
             "and the team's."
           ],
           "lead": "Every mailbox you can reach, sorted into Primary, Newsletters and Updates, with an undo after every action.",
-          "shot": "mail",
-          "alt": "Collaborative email client: the mailrust inbox with personal and shared mailboxes",
+          "shot": "thread",
+          "alt": "Collaborative email client: a team thread with notes and replies in mailrust",
           "facts": [
             [
               "Gmail and Microsoft 365",
@@ -1862,7 +1981,7 @@
     },
     "/drip-campaign-software": {
       "meta_title": "Drip Campaign Software That Stops on Reply, Self-Hosted | mailrust",
-      "meta_description": "Drip campaign software for leads and customers: emails go out from your own mailbox at your pace, a reply stops the drip, and the answer lands in your team inbox.",
+      "meta_description": "Drip campaign software for leads and customers: emails go from your own mailbox at your pace, a reply stops the drip and the answer lands in your inbox.",
       "n": "013",
       "label": "Drip campaigns",
       "kicker": "Drip campaign software",
@@ -1906,8 +2025,8 @@
             "Steps, delays",
             "and a stop on reply."
           ],
-          "shot": "seq",
-          "alt": "Drip campaign software: a mailrust sequence with its steps and delays",
+          "shot": "steps",
+          "alt": "Drip campaign software: the steps of a drip with delays and stop on reply in mailrust",
           "facts": [
             [
               "Send to",
@@ -2067,6 +2186,11 @@
               "Gmail alternative for business",
               "/alternatives/gmail",
               "Keep Workspace mailboxes, change the app."
+            ],
+            [
+              "Zoho Mail alternative",
+              "/alternatives/zoho-mail",
+              "Keep the mailboxes, get a team client."
             ]
           ]
         },
@@ -2093,6 +2217,31 @@
               "listmonk alternative",
               "/alternatives/listmonk",
               "Newsletters plus sequences and a team inbox."
+            ],
+            [
+              "MailerLite alternative",
+              "/alternatives/mailerlite",
+              "Newsletters priced per mailbox, not per subscriber."
+            ],
+            [
+              "ActiveCampaign alternative",
+              "/alternatives/activecampaign",
+              "Sequences that stop on reply, no contact bands."
+            ],
+            [
+              "ConvertKit alternative",
+              "/alternatives/convertkit",
+              "Kit's newsletters and sequences on your server."
+            ],
+            [
+              "beehiiv alternative",
+              "/alternatives/beehiiv",
+              "Business newsletters with replies in the inbox."
+            ],
+            [
+              "Brevo alternative",
+              "/alternatives/brevo",
+              "Email without credits, the blocklist kept."
             ]
           ]
         },
@@ -2129,7 +2278,7 @@
     },
     "/alternatives/front": {
       "meta_title": "Front Alternative for Teams, Self-Hosted and per Mailbox | mailrust",
-      "meta_description": "A Front alternative you run on your own server: shared inbox, assignments, internal notes, sequences and an MCP server for AI, priced per mailbox instead of per seat.",
+      "meta_description": "A Front alternative on your own server: shared inbox, assignments, internal notes, sequences and an MCP server for AI, priced per mailbox, not per seat.",
       "n": "014",
       "label": "Front alternative",
       "kicker": "Front alternative",
@@ -2139,6 +2288,17 @@
       ],
       "lead": "A Front alternative gives your team the same shared inbox, assignments and internal notes without paying per seat in someone else's cloud. mailrust runs on your own server and connects to the mailboxes you already have. The mail client is free; Business is priced per mailbox.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "The thread",
+          "title": [
+            "The whole conversation",
+            "in one place."
+          ],
+          "lead": "Replies, notes for the team and the brief of the thread, in the mailbox you already have.",
+          "shot": "thread-note",
+          "alt": "Front alternative: a team note on an email thread in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -2203,7 +2363,7 @@
             [
               "Trial",
               [
-                "Mail client free; Business 14 days free",
+                "Mail client free and open source; Business 14 days free",
                 "14 days of Professional"
               ]
             ]
@@ -2289,7 +2449,7 @@
     },
     "/alternatives/help-scout": {
       "meta_title": "Help Scout Alternative: Shared Inbox on Your Server | mailrust",
-      "meta_description": "A Help Scout alternative for teams that answer email: shared mailboxes, assignments, team notes and sequences on your own server, priced per mailbox, not per user.",
+      "meta_description": "A Help Scout alternative for teams that answer email: shared mailboxes, assignments, notes and sequences on your own server, priced per mailbox.",
       "n": "015",
       "label": "Help Scout alternative",
       "kicker": "Help Scout alternative",
@@ -2299,6 +2459,17 @@
       ],
       "lead": "A Help Scout alternative makes sense when your support is mostly email and you would rather own the server it runs on. mailrust gives the team shared mailboxes, assignments and private notes, and counts mailboxes instead of users. The mail client is free.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Team reports",
+          "title": [
+            "How fast",
+            "the team replies."
+          ],
+          "lead": "Requests, first reply time and what is still unanswered, per person and per shared mailbox.",
+          "shot": "team",
+          "alt": "Help Scout alternative: team reply times and unanswered requests in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -2456,6 +2627,17 @@
       "lead": "A Superhuman alternative should keep mail fast and keyboard-first while letting the team share the work. mailrust has shortcuts, snooze, split inbox and undo send, and adds shared mailboxes with owners and notes. It works with any IMAP mailbox and runs on your own server.",
       "sections": [
         {
+          "type": "shot",
+          "kicker": "Keyboard",
+          "title": [
+            "Every action",
+            "on a key."
+          ],
+          "lead": "Search, reply, archive and move without the mouse; press ? for the full list.",
+          "shot": "shortcuts",
+          "alt": "Superhuman alternative: keyboard shortcuts for every action in mailrust"
+        },
+        {
           "type": "compare",
           "kicker": "Compared",
           "title": [
@@ -2608,6 +2790,17 @@
       "lead": "A Missive alternative is worth a look when you want the same team inbox on a server you own. mailrust has shared mailboxes, assignments, team notes and an MCP server for Claude and ChatGPT. It counts mailboxes, not users, and the mail client is free.",
       "sections": [
         {
+          "type": "shot",
+          "kicker": "Tasks",
+          "title": [
+            "Emails that turn",
+            "into tasks."
+          ],
+          "lead": "A task keeps its email and its due date; overdue, tomorrow and later in one list.",
+          "shot": "tasks",
+          "alt": "Missive alternative: tasks made from emails, with due dates, in mailrust"
+        },
+        {
           "type": "compare",
           "kicker": "Compared",
           "title": [
@@ -2671,7 +2864,7 @@
             [
               "Trial",
               [
-                "Mail client free; Business 14 days free",
+                "Mail client free and open source; Business 14 days free",
                 "30 days of Productive"
               ]
             ]
@@ -2745,6 +2938,17 @@
       ],
       "lead": "A listmonk alternative fits when you need more than sending: sequences that start by themselves and an inbox where readers' replies land. mailrust is self-hosted too, a single binary, with newsletters, sequences and a team mail client in one app.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Subscribers",
+          "title": [
+            "The list,",
+            "with tags."
+          ],
+          "lead": "Status, tags and the date each subscriber joined; filter by tag before you send.",
+          "shot": "subscribers",
+          "alt": "listmonk alternative: newsletter subscribers with tags and status in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -2846,6 +3050,28 @@
               "listmonk has a transactional API built for that."
             ]
           ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Open source",
+            "newsletters."
+          ],
+          "items": [
+            [
+              "Is mailrust open source like listmonk?",
+              "The mail client is open source under the AGPL. Newsletters and sequences are part of Business: the source is open to read, and using them needs a paid key after the 14-day trial."
+            ],
+            [
+              "Can I keep listmonk and use mailrust for the inbox?",
+              "Yes. The mail client is free, so listmonk can keep sending while replies and team mail live in mailrust."
+            ],
+            [
+              "How do I move my listmonk list?",
+              "Export subscribers as CSV and import them in mailrust; the unsubscribed and bounced stay off the list."
+            ]
+          ]
         }
       ],
       "cta": [
@@ -2869,6 +3095,17 @@
       ],
       "lead": "A self-hosted Mailchimp alternative keeps your list and your sending on a server you own. mailrust sends newsletters and sequences from your own mailboxes, and replies land in the same app where your team answers mail. Import your Mailchimp export and the unsubscribed stay unsubscribed.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Reports",
+          "title": [
+            "Audience",
+            "and opens."
+          ],
+          "lead": "Who joined and who left, opens and clicks per issue, for the period you choose.",
+          "shot": "news-stats",
+          "alt": "Mailchimp alternative: newsletter audience and email stats in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -2994,6 +3231,17 @@
       "lead": "A Sendy alternative suits you when you want self-hosted newsletters without tying them to one sending service. mailrust sends from your own mailboxes, runs sequences that start by themselves, and shows replies in the team inbox.",
       "sections": [
         {
+          "type": "shot",
+          "kicker": "Newsletters",
+          "title": [
+            "Lists and issues",
+            "on your server."
+          ],
+          "lead": "Subscribers, pending confirmations and every issue sent, without Amazon SES.",
+          "shot": "issues",
+          "alt": "Sendy alternative: newsletter issues with opens and clicks and the list of subscribers in mailrust"
+        },
+        {
           "type": "compare",
           "kicker": "Compared",
           "title": [
@@ -3089,7 +3337,7 @@
     },
     "/uses/agencies": {
       "meta_title": "Email Software for Agencies: Client Mailboxes, Newsletters | mailrust",
-      "meta_description": "Email software for agencies: run each client's mailboxes, newsletters and follow-ups from one app on your own server, with shared access and per-mailbox pricing.",
+      "meta_description": "Email software for agencies: run each client's mailboxes, newsletters and follow-ups from one app on your own server, with shared access, priced per mailbox.",
       "n": "022",
       "label": "Agencies",
       "kicker": "Email for agencies",
@@ -3099,6 +3347,17 @@
       ],
       "lead": "Email software for agencies has to hold many clients at once without mixing them up. mailrust runs each client's mailboxes, newsletters and follow-ups in one app on your own server. Your team gets the access it needs per mailbox, and you pay per mailbox, not per person.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Mailboxes",
+          "title": [
+            "Every mailbox",
+            "and who opens it."
+          ],
+          "lead": "The admin sees each mailbox, how many people share it and how much mail it holds.",
+          "shot": "boxes",
+          "alt": "Email for agencies: client and team mailboxes with access in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3172,7 +3431,7 @@
     },
     "/uses/real-estate": {
       "meta_title": "Real Estate Drip Campaign Software and Team Inbox | mailrust",
-      "meta_description": "Real estate drip campaign software: follow up with buyers and sellers who contacted you, stop on reply, book viewings from a link, and share one listings inbox.",
+      "meta_description": "Real estate drip campaign software: follow up with buyers and sellers until they reply, book viewings from a link and share one listings inbox.",
       "n": "023",
       "label": "Real estate",
       "kicker": "Real estate drip campaign software",
@@ -3182,6 +3441,17 @@
       ],
       "lead": "Real estate drip campaign software follows up with buyers and sellers who contacted you until they answer. In mailrust the follow-ups go out from your own mailbox, stop when the person replies and bring the thread to your team. Viewings are booked from a link to your calendar.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Viewings",
+          "title": [
+            "A booking link",
+            "in every reply."
+          ],
+          "lead": "Clients pick a free slot themselves; the meeting lands in the calendar with an invitation.",
+          "shot": "booking",
+          "alt": "Email for real estate agents: a booking page for viewings in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3243,16 +3513,27 @@
     },
     "/uses/law-firms": {
       "meta_title": "Email Management Software for Law Firms, Self-Hosted | mailrust",
-      "meta_description": "Email management software for law firms: client mail on your own server, shared mailboxes, labels per matter, an audit log of who did what and retention terms.",
+      "meta_description": "Email management software for law firms: client mail on your own server, shared mailboxes, labels per matter, an audit log of who did what, retention terms.",
       "n": "024",
       "label": "Law firms",
       "kicker": "Email management for law firms",
       "title": [
-        "Email management",
+        "Email management software",
         "for law firms."
       ],
       "lead": "Email management software for law firms has to keep client mail organised and show who touched it. mailrust runs on your own server, files mail by matter with labels and rules, and records who opened, moved, sent or deleted what. Retention terms erase trash and spam on a schedule you set.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Audit log",
+          "title": [
+            "Who opened what,",
+            "and when."
+          ],
+          "lead": "Sign-ins, mailbox access, keys and erased mail are logged; entries cannot be edited, and the log exports as a table.",
+          "shot": "audit",
+          "alt": "Email for law firms: the audit log of sign-ins and mailbox access in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3347,7 +3628,7 @@
               "Many clients' mailboxes, lists and follow-ups in one app."
             ],
             [
-              "Hosting providers",
+              "Webmail for hosting providers",
               "/hosting",
               "A modern webmail for your customers, sold per mailbox."
             ],
@@ -3416,6 +3697,11 @@
               "Self-hosted webmail client",
               "/webmail-client",
               "A modern webmail for any IMAP server."
+            ],
+            [
+              "White label email marketing",
+              "/white-label-email-marketing",
+              "Newsletters and sequences under your brand."
             ]
           ]
         },
@@ -3472,7 +3758,7 @@
     },
     "/outlook-mcp-server": {
       "meta_title": "Outlook MCP Server for Claude and ChatGPT, Self-Hosted | mailrust",
-      "meta_description": "Outlook MCP server for Microsoft 365: Claude, ChatGPT and Cursor search, read and draft your Outlook mail with the rights you give, and every email waits for approval.",
+      "meta_description": "Outlook MCP server for Microsoft 365: Claude, ChatGPT and Cursor search, read and draft your Outlook mail with the rights you give; every email waits for you.",
       "n": "026",
       "label": "Outlook MCP",
       "kicker": "Outlook MCP server",
@@ -3482,6 +3768,17 @@
       ],
       "lead": "An Outlook MCP server lets Claude, ChatGPT or Cursor search, read and answer your Microsoft 365 mail. mailrust is that server, running on your own machine: it signs in to Microsoft with consent and gives each AI agent only the mailboxes and rights you choose. Every email an agent writes waits for your approval.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "The rule",
+          "title": [
+            "Agents wait",
+            "for a person."
+          ],
+          "lead": "One switch for the whole installation: agent emails to Outlook and Microsoft 365 mailboxes go out only after someone presses Send.",
+          "shot": "agent-policy",
+          "alt": "Outlook MCP server: the admin rule that holds every agent email for approval"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3614,7 +3911,7 @@
     },
     "/email-mcp-server": {
       "meta_title": "Email MCP Server for Any IMAP Mailbox, Self-Hosted | mailrust",
-      "meta_description": "An email MCP server for any IMAP and SMTP mailbox, Gmail and Microsoft 365 included: AI agents search, read, sort and draft with the rights you give, on your server.",
+      "meta_description": "An email MCP server for any IMAP mailbox, Gmail and Microsoft 365 included: AI agents search, read, sort and draft with the rights you give, on your server.",
       "n": "027",
       "label": "Email MCP",
       "kicker": "Email MCP server",
@@ -3624,6 +3921,17 @@
       ],
       "lead": "An email MCP server gives AI agents tools to search, read, sort and answer mail. mailrust is one that works with any IMAP and SMTP mailbox, Gmail and Microsoft 365 included, and runs on your own server. Each agent gets its own rights, and its emails wait for your approval.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Connecting",
+          "title": [
+            "One address,",
+            "one key."
+          ],
+          "lead": "The MCP address and a ready command for Claude Code and Cursor; claude.ai and ChatGPT connect it as a connector.",
+          "shot": "agent-connect",
+          "alt": "Email MCP server: the MCP address and the command that connects an agent"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3758,7 +4066,7 @@
     },
     "/claude-email-integration": {
       "meta_title": "Claude Email Integration: Connect Claude to Your Mail | mailrust",
-      "meta_description": "Claude email integration for claude.ai and Claude Code: connect Gmail, Microsoft 365 or any IMAP mailbox over MCP, choose the rights, approve every email it writes.",
+      "meta_description": "Claude email integration for claude.ai and Claude Code: connect Gmail, Microsoft 365 or any IMAP mailbox over MCP and approve every email it writes.",
       "n": "028",
       "label": "Claude email",
       "kicker": "Claude email integration",
@@ -3768,6 +4076,17 @@
       ],
       "lead": "A Claude email integration lets Claude search your mail, sum up threads and draft replies. mailrust connects Claude to Gmail, Microsoft 365 or any IMAP mailbox over MCP, from your own server. You choose what Claude may touch, and every email it writes waits for you.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Claude inside",
+          "title": [
+            "What Claude",
+            "may do, in plain view."
+          ],
+          "lead": "Each connected agent shows when it was last seen and exactly what it may read and change.",
+          "shot": "agent-list",
+          "alt": "Claude email integration: Claude connected to mailrust with its rights listed"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3891,7 +4210,7 @@
     },
     "/chatgpt-email-assistant": {
       "meta_title": "ChatGPT Email Assistant for Your Own Mailbox | mailrust",
-      "meta_description": "A ChatGPT email assistant two ways: connect ChatGPT to your mailbox over MCP, or write with an OpenAI key inside the mail client. Every email waits for your approval.",
+      "meta_description": "A ChatGPT email assistant two ways: connect ChatGPT to your mailbox over MCP, or write with an OpenAI key in the mail client. Every email waits for you.",
       "n": "029",
       "label": "ChatGPT email",
       "kicker": "ChatGPT email assistant",
@@ -3901,6 +4220,17 @@
       ],
       "lead": "A ChatGPT email assistant reads your mail, drafts answers and keeps you from typing the same reply twice. mailrust gives you two ways: ChatGPT connects to your mailbox as a connector, or you write with an OpenAI key right inside the mail client. Either way nothing is sent without you.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Suggested replies",
+          "title": [
+            "Three replies,",
+            "pick one."
+          ],
+          "lead": "With an OpenAI key the assistant reads the thread and suggests replies; you pick one, finish it and send it yourself.",
+          "shot": "assist-replies",
+          "alt": "ChatGPT email assistant: suggested replies to a thread in mailrust"
+        },
         {
           "type": "cells",
           "numbered": true,
@@ -3992,7 +4322,7 @@
     },
     "/ai-email-agent": {
       "meta_title": "AI Email Agent with Approval, on Your Own Server | mailrust",
-      "meta_description": "An AI email agent that sorts, drafts and follows up in your real mailboxes, with rights per area and approval before anything is sent. Works with Claude, ChatGPT, Cursor.",
+      "meta_description": "An AI email agent that sorts, drafts and follows up in your real mailboxes, with rights per area and approval before sending. Works with Claude and ChatGPT.",
       "n": "030",
       "label": "AI email agent",
       "kicker": "AI email agent",
@@ -4002,6 +4332,17 @@
       ],
       "lead": "An AI email agent works in your real mailboxes: it sorts mail, drafts answers and follows up with leads. In mailrust the agent is Claude, ChatGPT, Cursor or your own program, connected over MCP to your own server. It gets rights per area, and everything it writes waits for a person to approve.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "In brief",
+          "title": [
+            "The thread",
+            "in two lines."
+          ],
+          "lead": "The assistant sums up a thread and says whether it needs action; agents over MCP read the same mail within their rights.",
+          "shot": "assist-brief",
+          "alt": "AI email agent: a thread summed up in brief with what it needs from you"
+        },
         {
           "type": "cells",
           "kicker": "What it can do",
@@ -4101,7 +4442,7 @@
     },
     "/team-inbox-software": {
       "meta_title": "Team Inbox Software: Shared and Personal Mail Together | mailrust",
-      "meta_description": "Team inbox software that puts shared and personal mailboxes in one list, with owners, notes, who-is-replying and numbers per person. Self-hosted; the client is free.",
+      "meta_description": "Team inbox software that puts shared and personal mailboxes in one list, with owners, notes, who-is-replying and numbers per person. The client is free.",
       "n": "031",
       "label": "Team inbox",
       "kicker": "Team inbox software",
@@ -4119,8 +4460,8 @@
             "side by side."
           ],
           "lead": "Pick one mailbox or All inboxes. Primary, Newsletters and Updates split the noise from people.",
-          "shot": "today",
-          "alt": "Team inbox software: the mailrust Today screen with what waits for a reply",
+          "shot": "unified",
+          "alt": "Team inbox software: personal and shared mailboxes in one list in mailrust",
           "facts": [
             [
               "Today",
@@ -4201,12 +4542,12 @@
     },
     "/unified-inbox-app": {
       "meta_title": "Unified Inbox App for Gmail, Outlook and IMAP | mailrust",
-      "meta_description": "A unified inbox app for every account: Gmail, Microsoft 365 and any IMAP mailbox in one list, with tabs, snooze, search and the right From address on every reply.",
+      "meta_description": "A unified inbox app for every account: Gmail, Microsoft 365 and any IMAP mailbox in one list, with tabs, snooze, search and the right From on every reply.",
       "n": "032",
       "label": "Unified inbox",
       "kicker": "Unified inbox app",
       "title": [
-        "Unified inbox",
+        "Unified inbox app",
         "for every account."
       ],
       "lead": "A unified inbox app shows mail from all your accounts in one list. mailrust brings Gmail, Microsoft 365 and any IMAP mailbox together under All inboxes, and every reply goes out from the address it was sent to. It runs in the browser from your own server, on the desktop and on the phone.",
@@ -4218,8 +4559,8 @@
             "Every account,",
             "one list."
           ],
-          "shot": "mail",
-          "alt": "Unified inbox app: the mailrust inbox with mail from several accounts in one list",
+          "shot": "search",
+          "alt": "Unified inbox app: one search across every mailbox, with a colour per account",
           "facts": [
             [
               "Gmail",
@@ -4318,6 +4659,17 @@
       "lead": "Email sequence software sends a planned series of emails and stops when the person answers. mailrust runs sequences from your own mailbox to people who contacted you or buy from you, and moves each one through your pipeline stages. Replies land in the team inbox with the whole thread.",
       "sections": [
         {
+          "type": "shot",
+          "kicker": "Recipients",
+          "title": [
+            "Where each person",
+            "is in the sequence."
+          ],
+          "lead": "Replied, in progress or queued, with the next step and its time for every recipient.",
+          "shot": "prospects",
+          "alt": "Email sequence software: recipients and where each one is in the sequence"
+        },
+        {
           "type": "facts",
           "kicker": "Goals",
           "title": [
@@ -4415,6 +4767,204 @@
         "Install mailrust on a Linux server and connect your mailbox. Business, with sequences, is free for 14 days."
       ]
     },
+    "/newsletter-software": {
+      "meta_title": "Newsletter Software on Your Own Server, Replies Included | mailrust",
+      "meta_description": "Newsletter software that runs on your own server: issues from blocks, signup forms with confirmation, clicks and opens, and replies in your team inbox.",
+      "n": "058",
+      "label": "Newsletter software",
+      "kicker": "Newsletter software",
+      "title": [
+        "Newsletter",
+        "software."
+      ],
+      "lead": "Newsletter software builds an issue, sends it to the people who asked for it and shows what they did with it. mailrust does it on your own server, from your own mailboxes, and every reply lands in the inbox where your team already works.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "The issue",
+          "title": [
+            "Blocks, a preview",
+            "and a send time."
+          ],
+          "shot": "issue-phone",
+          "alt": "Newsletter software: a mailrust newsletter issue previewed as the subscriber sees it on a phone",
+          "facts": [
+            [
+              "Blocks",
+              "Heading, text, image, button and divider, in your brand colours"
+            ],
+            [
+              "Ready layouts",
+              "Start from a layout with hints where to write what"
+            ],
+            [
+              "Personal",
+              "The subscriber's name in place of a placeholder"
+            ],
+            [
+              "Later",
+              "Schedule the issue for a day and hour"
+            ]
+          ]
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "How to choose",
+          "title": [
+            "What to look at",
+            "before you pick one."
+          ],
+          "items": [
+            [
+              "Who owns the list",
+              "In a cloud service the list lives on its servers. Self-hosted, it is a file on yours."
+            ],
+            [
+              "What the price counts",
+              "Subscribers, emails sent or mailboxes. A list that doubles doubles the first two."
+            ],
+            [
+              "Where replies go",
+              "Many services send from a no-reply address. A reply is the most valuable thing a reader can send."
+            ],
+            [
+              "How you move in",
+              "Check that the import keeps the unsubscribed off the list; writing to them again breaks the law in many places."
+            ],
+            [
+              "Deliverability tools",
+              "SPF, DKIM and DMARC checks, and a warning when your domain lands on a blacklist."
+            ],
+            [
+              "What comes after",
+              "Follow-up sequences, tags and segments, so the next email depends on what someone did."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "The list",
+          "title": [
+            "Subscribers",
+            "who asked."
+          ],
+          "lead": "Every address on the list got there by choice, and leaves in one click.",
+          "rows": [
+            [
+              "Signup forms",
+              "A form for your site; a confirmation email before the first issue"
+            ],
+            [
+              "Tags and segments",
+              "Send to a tag, or only to those who opened or clicked lately"
+            ],
+            [
+              "Unsubscribe",
+              "A link in every issue and the one-click header Gmail and Yahoo ask for"
+            ],
+            [
+              "Moving in",
+              "Exports from Mailchimp, Brevo, Kit, MailerLite and others, without the people who left"
+            ]
+          ]
+        },
+        {
+          "type": "cells",
+          "cols": 2,
+          "kicker": "Inside the company",
+          "title": [
+            "Internal and employee",
+            "newsletters."
+          ],
+          "items": [
+            [
+              "Internal newsletter software",
+              "Send the company update from a real mailbox people trust, and read the replies in the same app."
+            ],
+            [
+              "Employee newsletters",
+              "A list of staff addresses, a layout with your colours and a schedule; who opened and clicked shows per issue."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Newsletter software,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "Is it free?",
+              "The mail client is free. Newsletters are part of Business, priced per mailbox that sends, not per subscriber; every installation can try it free for 14 days."
+            ],
+            [
+              "Which mailbox sends the issues?",
+              "One you choose: a Google Workspace, Microsoft 365 or any SMTP mailbox. mailrust paces the sending so the mail host does not take it for a burst."
+            ],
+            [
+              "How many subscribers can I have?",
+              "mailrust does not count them. Your mail host limits how much a mailbox may send a day, so a list of tens of thousands needs a host that allows it."
+            ],
+            [
+              "Do I need a server?",
+              "Yes, a small Linux server. One command installs mailrust with HTTPS built in."
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 3,
+          "kicker": "Email marketing",
+          "title": [
+            "Newsletters",
+            "and sequences."
+          ],
+          "items": [
+            [
+              "Self-hosted email marketing",
+              "/self-hosted-email-marketing",
+              "Newsletters and sequences in your team's mail."
+            ],
+            [
+              "Drip campaign software",
+              "/drip-campaign-software",
+              "Follow-ups that stop on reply."
+            ],
+            [
+              "Mailchimp alternative",
+              "/alternatives/mailchimp",
+              "Self-hosted newsletters with replies in the inbox."
+            ],
+            [
+              "MailerLite alternative",
+              "/alternatives/mailerlite",
+              "Newsletters priced per mailbox, not per subscriber."
+            ],
+            [
+              "ConvertKit alternative",
+              "/alternatives/convertkit",
+              "Kit's newsletters and sequences on your server."
+            ],
+            [
+              "White label email marketing",
+              "/white-label-email-marketing",
+              "Resell newsletters under your own brand."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Start",
+        [
+          "Send the next issue",
+          "from your own server."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. The mail client is free; Business is free for 14 days."
+      ]
+    },
     "/webmail-client": {
       "meta_title": "Self-Hosted Webmail Client for Any IMAP Server | mailrust",
       "meta_description": "A self-hosted webmail client for any IMAP server: one binary with HTTPS built in, a fast inbox on desktop and phone, shared mailboxes and Gmail-style search.",
@@ -4434,8 +4984,8 @@
             "A mail app,",
             "not a web form."
           ],
-          "shot": "mail",
-          "alt": "Self-hosted webmail client: the mailrust inbox in a browser",
+          "shot": "invite",
+          "alt": "Webmail client: an email with a calendar invitation and an attachment in mailrust",
           "facts": [
             [
               "Any IMAP server",
@@ -4512,7 +5062,7 @@
     },
     "/alternatives/hiver": {
       "meta_title": "Hiver Alternative, Self-Hosted and Priced per Mailbox | mailrust",
-      "meta_description": "A Hiver alternative on your own server: shared mailboxes, assignments, private notes with @mentions and an MCP server for Claude and ChatGPT, priced per mailbox.",
+      "meta_description": "A Hiver alternative on your own server: shared mailboxes, assignments, notes with @mentions and an MCP server for Claude and ChatGPT, priced per mailbox.",
       "n": "035",
       "label": "Hiver alternative",
       "kicker": "Hiver alternative",
@@ -4522,6 +5072,17 @@
       ],
       "lead": "A Hiver alternative is worth a look when your shared inboxes are email and you want them on your own server. mailrust has assignments, private notes with @mentions and an MCP server for Claude and ChatGPT. It counts mailboxes, not users, and the mail client is free.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Shared Gmail",
+          "title": [
+            "The shared mailbox",
+            "without a Gmail add-on."
+          ],
+          "lead": "The team reads the same address in one app, with owners and notes on each email.",
+          "shot": "box",
+          "alt": "Hiver alternative: a Google Workspace mailbox the team shares in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -4643,7 +5204,7 @@
     },
     "/alternatives/roundcube": {
       "meta_title": "Roundcube Alternative: Modern Self-Hosted Webmail | mailrust",
-      "meta_description": "A Roundcube alternative for self-hosted webmail: one binary instead of a PHP stack, shared mailboxes with owners and notes, sequences, newsletters and AI agents.",
+      "meta_description": "A Roundcube alternative for self-hosted webmail: one binary instead of a PHP stack, shared mailboxes with owners and notes, sequences and AI agents.",
       "n": "036",
       "label": "Roundcube alternative",
       "kicker": "Roundcube alternative",
@@ -4653,6 +5214,17 @@
       ],
       "lead": "A Roundcube alternative should keep your mail on your server and make it nicer to use. mailrust is a single binary that connects to the same IMAP server, needs no PHP or database server, and adds shared mailboxes with owners and notes, sequences and AI agents.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Writing",
+          "title": [
+            "A modern editor",
+            "in the browser."
+          ],
+          "lead": "Formatting, snippets, scheduled sending and an assistant, in a webmail that runs on your server.",
+          "shot": "compose",
+          "alt": "Roundcube alternative: writing an email in the mailrust webmail"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -4682,7 +5254,7 @@
             [
               "Licence and cost",
               [
-                "Mail client free; Business per mailbox",
+                "Mail client free and open source; Business per mailbox",
                 "Free and open source"
               ]
             ],
@@ -4753,6 +5325,54 @@
         },
         {
           "type": "facts",
+          "kicker": "For hosting providers",
+          "title": [
+            "Replacing it",
+            "for every customer."
+          ],
+          "lead": "Hosting providers can put mailrust in front of the same mail server for all customers at once.",
+          "rows": [
+            [
+              "Same sign-in",
+              "Customers sign in with their mailbox address and password; your mail server checks them."
+            ],
+            [
+              "Your brand",
+              "Your product name, colour and logo instead of mailrust."
+            ],
+            [
+              "A space per domain",
+              "Each customer domain sees only its own people and shared mailboxes."
+            ],
+            [
+              "Partner pricing",
+              "Mail is free. Business is resold per mailbox, and you pay $2 to $4 a month for each."
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 2,
+          "kicker": "Hosting",
+          "title": [
+            "For hosting",
+            "providers."
+          ],
+          "items": [
+            [
+              "Webmail for hosting providers",
+              "/hosting",
+              "Partner terms, pricing and what works today."
+            ],
+            [
+              "White label email marketing",
+              "/white-label-email-marketing",
+              "Newsletters and sequences under your brand, resold per mailbox."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
           "kicker": "Honestly",
           "title": [
             "When to stay",
@@ -4785,7 +5405,7 @@
     },
     "/alternatives/zimbra": {
       "meta_title": "Zimbra Alternative for Teams: Keep the Server, Change the Client | mailrust",
-      "meta_description": "A Zimbra alternative for the part people see: a modern self-hosted mail client on top of the mail server you already run, with shared mailboxes, sequences and AI agents.",
+      "meta_description": "A Zimbra alternative for the part people see: a modern mail client on the mail server you already run, with shared mailboxes, sequences and AI agents.",
       "n": "037",
       "label": "Zimbra alternative",
       "kicker": "Zimbra alternative",
@@ -4795,6 +5415,17 @@
       ],
       "lead": "A Zimbra alternative does not always mean a new mail server. mailrust replaces the part people use every day: it is a self-hosted mail client that connects to the mail server you already run over IMAP and SMTP, and adds shared mailboxes, sequences and AI agents.",
       "sections": [
+        {
+          "type": "shot",
+          "kicker": "Contacts",
+          "title": [
+            "Contacts the team",
+            "shares."
+          ],
+          "lead": "Recipients, saved and shared contacts with groups, built from the mail itself.",
+          "shot": "contacts",
+          "alt": "Zimbra alternative: shared and personal contacts in mailrust"
+        },
         {
           "type": "compare",
           "kicker": "Compared",
@@ -4874,6 +5505,54 @@
         },
         {
           "type": "facts",
+          "kicker": "For hosting providers",
+          "title": [
+            "Replacing it",
+            "for every customer."
+          ],
+          "lead": "Hosting providers can put mailrust in front of the same mail server for all customers at once.",
+          "rows": [
+            [
+              "Same sign-in",
+              "Customers sign in with their mailbox address and password; your mail server checks them."
+            ],
+            [
+              "Your brand",
+              "Your product name, colour and logo instead of mailrust."
+            ],
+            [
+              "A space per domain",
+              "Each customer domain sees only its own people and shared mailboxes."
+            ],
+            [
+              "Partner pricing",
+              "Mail is free. Business is resold per mailbox, and you pay $2 to $4 a month for each."
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 2,
+          "kicker": "Hosting",
+          "title": [
+            "For hosting",
+            "providers."
+          ],
+          "items": [
+            [
+              "Webmail for hosting providers",
+              "/hosting",
+              "Partner terms, pricing and what works today."
+            ],
+            [
+              "White label email marketing",
+              "/white-label-email-marketing",
+              "Newsletters and sequences under your brand, resold per mailbox."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
           "kicker": "Honestly",
           "title": [
             "When to stay",
@@ -4900,9 +5579,909 @@
         "Install mailrust on a Linux server and connect the same mailboxes. Nothing moves until you decide; Business is free for 14 days."
       ]
     },
+    "/alternatives/mailerlite": {
+      "meta_title": "MailerLite Alternative, Self-Hosted and per Mailbox | mailrust",
+      "meta_description": "A MailerLite alternative on your own server: newsletters and sequences from your mailboxes, replies in a team inbox, priced per mailbox, not per subscriber.",
+      "n": "052",
+      "label": "MailerLite alternative",
+      "kicker": "MailerLite alternative",
+      "title": [
+        "MailerLite alternative",
+        "on your own server."
+      ],
+      "lead": "A MailerLite alternative fits when you would rather own the list than rent it by the subscriber. mailrust sends newsletters and sequences from your own mailboxes on your own server, and replies land in the app where your team answers mail.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "An issue",
+          "title": [
+            "The result",
+            "next to the email."
+          ],
+          "lead": "Sent, opened, clicked and unsubscribed beside the issue as the subscriber sees it.",
+          "shot": "issue-result",
+          "alt": "MailerLite alternative: a sent newsletter issue with opens and clicks in mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "MailerLite vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "MailerLite"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "Price grows with",
+              [
+                "Mailboxes that send",
+                "Active subscribers and sends"
+              ]
+            ],
+            [
+              "Free plan",
+              [
+                "Mail client, any number of mailboxes",
+                "250 subscribers, 2,500 emails a month"
+              ]
+            ],
+            [
+              "Replies land in a team inbox",
+              [
+                "Yes, it is a mail client",
+                "No"
+              ]
+            ],
+            [
+              "Sequences",
+              [
+                "On signup, a tag or a click; stop on reply",
+                "Yes, automations from the free plan"
+              ]
+            ]
+          ],
+          "note": "MailerLite facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Your list stays yours",
+              "Subscribers, the stop list and the history live on your server."
+            ],
+            [
+              "No subscriber bands",
+              "A list that doubles does not move you to the next price band."
+            ],
+            [
+              "Replies come back",
+              "An answer to a newsletter lands in the team inbox, next to the rest of your mail."
+            ],
+            [
+              "One app",
+              "Newsletters, sequences and the team's mail together."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on MailerLite."
+          ],
+          "rows": [
+            [
+              "You want websites, landing pages and digital products",
+              "MailerLite has them. mailrust is email."
+            ],
+            [
+              "Nobody can look after a server",
+              "MailerLite is hosted for you."
+            ],
+            [
+              "You send to hundreds of thousands",
+              "A mail service built for bulk sending fits better than your own mailboxes."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "How do I move my list?",
+              "Export your subscribers as a CSV file, with the unsubscribed and bounced ones, and upload it. mailrust finds the columns and keeps the people who left off the list."
+            ],
+            [
+              "Can I keep my signup forms?",
+              "mailrust has its own forms for your site. Swap the embed code once the list has moved."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "MailerLite first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
+    "/alternatives/activecampaign": {
+      "meta_title": "ActiveCampaign Alternative: Self-Hosted Email Sequences | mailrust",
+      "meta_description": "An ActiveCampaign alternative for email: sequences that stop on reply, newsletters and a team inbox on your own server, priced per mailbox, not per contact.",
+      "n": "053",
+      "label": "ActiveCampaign alternative",
+      "kicker": "ActiveCampaign alternative",
+      "title": [
+        "ActiveCampaign alternative",
+        "on your own server."
+      ],
+      "lead": "An ActiveCampaign alternative makes sense when what you use is email: follow-ups to leads, newsletters to customers and the replies. mailrust runs them from your own mailboxes on your own server, and every answer lands in the team inbox.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Sequence reports",
+          "title": [
+            "Replies,",
+            "not just opens."
+          ],
+          "lead": "Sent, delivered and replied per sequence, and which email in it brings the replies.",
+          "shot": "seq-stats",
+          "alt": "ActiveCampaign alternative: email sequence results and replies in mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "ActiveCampaign vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "ActiveCampaign"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "Price grows with",
+              [
+                "Mailboxes that send",
+                "Contacts, in bands"
+              ]
+            ],
+            [
+              "Sequences stop when someone replies",
+              [
+                "Yes, by themselves",
+                "Built into each automation by hand"
+              ]
+            ],
+            [
+              "Replies land in a team inbox",
+              [
+                "Yes, it is a mail client",
+                "No"
+              ]
+            ],
+            [
+              "Seats",
+              [
+                "People are not counted",
+                "1 on Starter and Plus, more on higher plans"
+              ]
+            ]
+          ],
+          "note": "ActiveCampaign facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Your list stays yours",
+              "Subscribers, the stop list and the history live on your server."
+            ],
+            [
+              "No contact bands",
+              "Adding a thousand leads does not change the bill."
+            ],
+            [
+              "The reply is the goal",
+              "A sequence stops the moment the person answers, and the answer is in front of the team."
+            ],
+            [
+              "People are free",
+              "Add teammates without paying for seats."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on ActiveCampaign."
+          ],
+          "rows": [
+            [
+              "You run SMS, WhatsApp and site messages too",
+              "ActiveCampaign covers those channels. mailrust is email."
+            ],
+            [
+              "You need a CRM with deals and scoring",
+              "mailrust has pipeline stages, not a full CRM."
+            ],
+            [
+              "Nobody can look after a server",
+              "ActiveCampaign is hosted for you."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "How do I move my list?",
+              "Export your subscribers as a CSV file, with the unsubscribed and bounced ones, and upload it. mailrust finds the columns and keeps the people who left off the list."
+            ],
+            [
+              "Do my automations come over?",
+              "No tool imports them. Rebuild the email steps as sequences; most turn out shorter."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "ActiveCampaign first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
+    "/alternatives/convertkit": {
+      "meta_title": "ConvertKit Alternative (Kit), Self-Hosted Newsletters | mailrust",
+      "meta_description": "A ConvertKit (Kit) alternative on your own server: newsletters, sequences and signup forms, replies in a team inbox, priced per mailbox, not per subscriber.",
+      "n": "054",
+      "label": "ConvertKit alternative",
+      "kicker": "ConvertKit alternative",
+      "title": [
+        "ConvertKit alternative",
+        "on your own server."
+      ],
+      "lead": "A ConvertKit alternative suits creators and small teams who want the list on their own server. Kit, as ConvertKit is now called, prices by the subscriber; mailrust sends newsletters and sequences from your own mailboxes, and replies land in your inbox.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Tags",
+          "title": [
+            "Subscribers",
+            "by tag."
+          ],
+          "lead": "Tag subscribers on signup or import and send each issue to the tags it is for.",
+          "shot": "tagged",
+          "alt": "ConvertKit alternative: subscribers tagged by interest in mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "ConvertKit vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "ConvertKit"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "Price grows with",
+              [
+                "Mailboxes that send",
+                "Subscribers"
+              ]
+            ],
+            [
+              "Sequences",
+              [
+                "Included in Business",
+                "Paid plans only"
+              ]
+            ],
+            [
+              "Free plan",
+              [
+                "Mail client, any number of mailboxes",
+                "Up to 10,000 subscribers, broadcasts and forms"
+              ]
+            ],
+            [
+              "Replies land in a team inbox",
+              [
+                "Yes, it is a mail client",
+                "No"
+              ]
+            ]
+          ],
+          "note": "ConvertKit facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Your list stays yours",
+              "Subscribers, the stop list and the history live on your server."
+            ],
+            [
+              "Sequences without a bigger bill",
+              "A growing list does not raise the price; mailboxes do."
+            ],
+            [
+              "Replies come back",
+              "An answer to a newsletter lands in the team inbox, next to the rest of your mail."
+            ],
+            [
+              "Tags and segments",
+              "Tag people from forms, links and replies, and send to a segment."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on ConvertKit."
+          ],
+          "rows": [
+            [
+              "You sell products and paid newsletters",
+              "Kit has a store and paid subscriptions. mailrust does not."
+            ],
+            [
+              "You grow through a creator network",
+              "Kit's recommendations bring subscribers. mailrust does not."
+            ],
+            [
+              "Nobody can look after a server",
+              "Kit is hosted for you."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "How do I move my list?",
+              "Export your subscribers as a CSV file, with the unsubscribed and bounced ones, and upload it. mailrust finds the columns and keeps the people who left off the list."
+            ],
+            [
+              "Is Kit the same as ConvertKit?",
+              "Yes. ConvertKit renamed itself Kit in 2024; the product and the exports are the same."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "Kit first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
+    "/alternatives/beehiiv": {
+      "meta_title": "beehiiv Alternative for Business Newsletters, Self-Hosted | mailrust",
+      "meta_description": "A beehiiv alternative for business newsletters: send from your own mailboxes on your server, run sequences that stop on reply and answer readers as a team.",
+      "n": "055",
+      "label": "beehiiv alternative",
+      "kicker": "beehiiv alternative",
+      "title": [
+        "beehiiv alternative",
+        "on your own server."
+      ],
+      "lead": "A beehiiv alternative fits a business that sends newsletters to customers and wants the replies. mailrust sends them from your own mailboxes on your own server, runs follow-up sequences, and puts every answer in the team inbox.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Signup",
+          "title": [
+            "A signup page",
+            "of your own."
+          ],
+          "lead": "Every list gets a page and a form for your site; the subscription starts once the reader confirms.",
+          "shot": "signup",
+          "alt": "beehiiv alternative: a newsletter signup page served by mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "beehiiv vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "beehiiv"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "Sends from",
+              [
+                "Your own mailboxes and domain",
+                "beehiiv's servers"
+              ]
+            ],
+            [
+              "Replies land in a team inbox",
+              [
+                "Yes, it is a mail client",
+                "No"
+              ]
+            ],
+            [
+              "Sequences",
+              [
+                "Included in Business",
+                "Automations on paid plans"
+              ]
+            ],
+            [
+              "A website for the newsletter",
+              [
+                "No",
+                "Yes"
+              ]
+            ]
+          ],
+          "note": "beehiiv facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Your list stays yours",
+              "Subscribers, the stop list and the history live on your server."
+            ],
+            [
+              "Replies come back",
+              "An answer to a newsletter lands in the team inbox, next to the rest of your mail."
+            ],
+            [
+              "Follow-ups by themselves",
+              "Sequences start on signup, a tag or a click and stop when someone replies."
+            ],
+            [
+              "One app",
+              "Newsletters, sequences and the team's mail together."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on beehiiv."
+          ],
+          "rows": [
+            [
+              "You publish a newsletter as a media product",
+              "beehiiv has a website, an ad network and paid subscriptions. mailrust has none of those."
+            ],
+            [
+              "You grow through recommendations",
+              "beehiiv's network brings readers. mailrust does not."
+            ],
+            [
+              "Nobody can look after a server",
+              "beehiiv is hosted for you."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "How do I move my list?",
+              "Export your subscribers as a CSV file, with the unsubscribed and bounced ones, and upload it. mailrust finds the columns and keeps the people who left off the list."
+            ],
+            [
+              "Can readers still find past issues?",
+              "mailrust does not publish an archive site. Keep the old posts where they are, or put them on your own site."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "beehiiv first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
+    "/alternatives/brevo": {
+      "meta_title": "Brevo Alternative: Self-Hosted Newsletters and Sequences | mailrust",
+      "meta_description": "A Brevo alternative on your own server: newsletters and sequences from your own mailboxes, replies in a team inbox, and the unsubscribed kept when you move.",
+      "n": "056",
+      "label": "Brevo alternative",
+      "kicker": "Brevo alternative",
+      "title": [
+        "Brevo alternative",
+        "on your own server."
+      ],
+      "lead": "A Brevo alternative fits when your marketing is email and you want it on a server you own. mailrust sends newsletters and sequences from your own mailboxes, keeps Brevo's blocklisted contacts off the list, and puts replies in the team inbox.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Campaign report",
+          "title": [
+            "Replies counted,",
+            "step by step."
+          ],
+          "lead": "Written to, replied and bounced for each campaign, and which email of the sequence brings the replies.",
+          "shot": "campaign",
+          "alt": "Brevo alternative: a running email campaign with replies per step in mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "Brevo vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "Brevo"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "Price grows with",
+              [
+                "Mailboxes that send",
+                "Emails sent a month"
+              ]
+            ],
+            [
+              "Free plan",
+              [
+                "Mail client, any number of mailboxes",
+                "300 emails a day"
+              ]
+            ],
+            [
+              "Replies land in a team inbox",
+              [
+                "Yes, it is a mail client",
+                "No"
+              ]
+            ],
+            [
+              "SMS, WhatsApp, push",
+              [
+                "No",
+                "Yes"
+              ]
+            ]
+          ],
+          "note": "Brevo facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Your list stays yours",
+              "Subscribers, the stop list and the history live on your server."
+            ],
+            [
+              "No email credits",
+              "Sending more does not buy a bigger plan."
+            ],
+            [
+              "Blocklist kept",
+              "Brevo's blocklisted contacts come over and stay off the list."
+            ],
+            [
+              "Replies come back",
+              "An answer to a newsletter lands in the team inbox, next to the rest of your mail."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on Brevo."
+          ],
+          "rows": [
+            [
+              "You send SMS, WhatsApp or push",
+              "Brevo covers those channels. mailrust is email."
+            ],
+            [
+              "You need transactional email at volume",
+              "Brevo has an SMTP relay and an API for that."
+            ],
+            [
+              "Nobody can look after a server",
+              "Brevo is hosted for you."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "How do I move my list?",
+              "Export your subscribers as a CSV file, with the unsubscribed and bounced ones, and upload it. mailrust finds the columns and keeps the people who left off the list."
+            ],
+            [
+              "Does Brevo's blocklist come over?",
+              "Yes. The blocklisted column of a Brevo export is read, and those people are never written to."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "Brevo first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
+    "/alternatives/zoho-mail": {
+      "meta_title": "Zoho Mail Alternative for Teams, Keep Any Mailbox | mailrust",
+      "meta_description": "A Zoho Mail alternative for teams: keep any mailbox host and get shared inboxes, assignments, notes and sequences in a mail client on your own server.",
+      "n": "057",
+      "label": "Zoho Mail alternative",
+      "kicker": "Zoho Mail alternative",
+      "title": [
+        "Zoho Mail alternative",
+        "for teams."
+      ],
+      "lead": "A Zoho Mail alternative does not have to mean moving the mailboxes. mailrust is a team mail client on your own server: it connects to Zoho, Google, Microsoft or any IMAP host and adds shared inboxes, owners, notes and sequences.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Calendar",
+          "title": [
+            "Mail and meetings",
+            "in one app."
+          ],
+          "lead": "Invitations from email land in the week view; any mailbox you keep works with it.",
+          "shot": "calendar",
+          "alt": "Zoho Mail alternative: the team calendar next to mail in mailrust"
+        },
+        {
+          "type": "compare",
+          "kicker": "Compared",
+          "title": [
+            "Zoho Mail vs mailrust,",
+            "line by line."
+          ],
+          "tools": [
+            "mailrust",
+            "Zoho Mail"
+          ],
+          "rows": [
+            [
+              "Runs on your own server",
+              [
+                "Yes",
+                "No, cloud only"
+              ]
+            ],
+            [
+              "What it is",
+              [
+                "A mail client for any mailbox",
+                "Mailbox hosting with its own apps"
+              ]
+            ],
+            [
+              "Shared inboxes with owners and notes",
+              [
+                "Yes",
+                "Shared mailboxes"
+              ]
+            ],
+            [
+              "Sequences that stop on reply",
+              [
+                "Yes, in Business",
+                "Through Zoho Campaigns"
+              ]
+            ],
+            [
+              "Price grows with",
+              [
+                "Mailboxes, the client is free",
+                "Users"
+              ]
+            ]
+          ],
+          "note": "Zoho Mail facts checked on its own site in December 2026. If something here is out of date, write to us and we will fix it."
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "Why switch",
+          "title": [
+            "What changes",
+            "when you move."
+          ],
+          "items": [
+            [
+              "Keep the mailboxes",
+              "Your mail stays with Zoho or wherever it is; mailrust connects over IMAP."
+            ],
+            [
+              "Work as a team",
+              "Assign an email, leave a note, see who is replying."
+            ],
+            [
+              "Sequences in the same app",
+              "Follow-ups that stop on reply, without a second product."
+            ],
+            [
+              "People are free",
+              "Add teammates without paying per user."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Honestly",
+          "title": [
+            "When to stay",
+            "on Zoho Mail."
+          ],
+          "rows": [
+            [
+              "You want hosting, mail and office apps from one vendor",
+              "Zoho bundles them. mailrust is the mail client only."
+            ],
+            [
+              "You need mailboxes, not a client",
+              "mailrust does not host mail. Keep Zoho or another host for that."
+            ],
+            [
+              "Nobody can look after a server",
+              "Zoho is hosted for you."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Switching,",
+            "asked often."
+          ],
+          "items": [
+            [
+              "Do I have to leave Zoho?",
+              "No. Connect your Zoho mailboxes over IMAP and keep paying Zoho for hosting, or move the mail to another host later."
+            ],
+            [
+              "Does it work with Zoho's free plan?",
+              "Zoho's free plan has no IMAP access, so mailrust cannot connect to it. A paid Zoho plan works."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Switch",
+        [
+          "Try it next to",
+          "Zoho Mail first."
+        ],
+        "Install mailrust on a Linux server and connect your mailboxes. Nothing moves until you decide; Business is free for 14 days."
+      ]
+    },
     "/tools": {
       "meta_title": "Free Email Deliverability Tools: SPF, DKIM, DMARC, Blacklist | mailrust",
-      "meta_description": "Free email deliverability tools: check SPF, DKIM and DMARC, look up MX servers and test a domain against 13 blacklists. No signup, results in seconds.",
+      "meta_description": "Free email deliverability tools: check SPF, DKIM, DMARC and BIMI, analyze email headers, look up MX and PTR records and test 13 blacklists.",
       "n": "038",
       "label": "Deliverability tools",
       "kicker": "Free email tools",
@@ -4922,6 +6501,11 @@
           ],
           "items": [
             [
+              "Email header analyzer",
+              "/tools/email-header-analyzer",
+              "Reads pasted headers: route, delays, SPF, DKIM and DMARC."
+            ],
+            [
               "SPF checker",
               "/tools/spf-checker",
               "Reads the SPF record and counts its DNS lookups."
@@ -4937,9 +6521,19 @@
               "Reads the DMARC policy and explains every tag."
             ],
             [
+              "BIMI checker",
+              "/tools/bimi-checker",
+              "Reads the BIMI record, the logo address and the certificate."
+            ],
+            [
               "MX lookup",
               "/tools/mx-lookup",
               "Lists the mail servers and their addresses."
+            ],
+            [
+              "PTR record lookup",
+              "/tools/ptr-lookup",
+              "Finds the reverse DNS name of an address or mail server."
             ],
             [
               "Email blacklist check",
@@ -4985,8 +6579,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "blocklists",
+          "alt": "Free email deliverability tools inside mailrust: blocklist checks of your sending server",
           "facts": [
             [
               "Plain words",
@@ -5125,8 +6719,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-spf",
+          "alt": "SPF checker result for github.com: the SPF record and its DNS lookups",
           "facts": [
             [
               "Plain words",
@@ -5293,8 +6887,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-dkim",
+          "alt": "DKIM checker result for github.com: DKIM keys found under common selectors",
           "facts": [
             [
               "Plain words",
@@ -5469,8 +7063,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-dmarc",
+          "alt": "DMARC checker result for github.com: the DMARC policy and its tags",
           "facts": [
             [
               "Plain words",
@@ -5637,8 +7231,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-mx",
+          "alt": "MX lookup result for github.com: mail servers with their priorities and addresses",
           "facts": [
             [
               "Plain words",
@@ -5805,8 +7399,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-blacklist",
+          "alt": "Email blacklist check result for github.com: 13 blacklists per mail server address",
           "facts": [
             [
               "Plain words",
@@ -5970,8 +7564,8 @@
             "for you."
           ],
           "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
-          "shot": "delivery",
-          "alt": "The mailrust Deliverability screen with SPF, DKIM, DMARC and blacklist checks for a domain",
+          "shot": "tool-all",
+          "alt": "SPF DKIM DMARC checker result for github.com: every record in one report",
           "facts": [
             [
               "Plain words",
@@ -6063,9 +7657,511 @@
         "Install mailrust on a Linux server, connect your mailboxes and it watches every sending domain for you. Business edition, free for 14 days."
       ]
     },
+    "/tools/email-header-analyzer": {
+      "tool": "headers",
+      "meta_title": "Email Header Analyzer: Route, Delays, SPF, DKIM, DMARC | mailrust",
+      "meta_description": "Free email header analyzer: paste the headers of an email to see its route and delays, the SPF, DKIM and DMARC results and signs of spoofing.",
+      "n": "049",
+      "label": "Email header analyzer",
+      "kicker": "Free tool",
+      "title": [
+        "Email header",
+        "analyzer."
+      ],
+      "lead": "The email header analyzer reads the headers of one email and shows the servers it passed, how long each one held it, and what SPF, DKIM and DMARC decided. Paste them below; nothing is stored.",
+      "sections": [
+        {
+          "type": "cells",
+          "cols": 2,
+          "numbered": true,
+          "kicker": "How to copy",
+          "title": [
+            "Where to find",
+            "the headers."
+          ],
+          "items": [
+            [
+              "Gmail",
+              "Open the email, then the three dots next to Reply, Show original, and Copy to clipboard."
+            ],
+            [
+              "Outlook",
+              "Open the email, then the three dots, View, and View message source."
+            ],
+            [
+              "Apple Mail",
+              "Open the email, then View, Message, and Raw Source. Copy everything above the first empty line."
+            ],
+            [
+              "mailrust",
+              "Open the email and choose View source in its menu."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "What it reads",
+          "title": [
+            "What the headers",
+            "say."
+          ],
+          "lead": "Headers are the part of an email that servers write and people rarely see.",
+          "rows": [
+            [
+              "Received",
+              "One per server, the newest on top. Read from the bottom up, they are the route."
+            ],
+            [
+              "Authentication-Results",
+              "The receiving server's verdict on SPF, DKIM and DMARC."
+            ],
+            [
+              "DKIM-Signature",
+              "Which domain signed the email, and the key it used (the selector)."
+            ],
+            [
+              "Reply-To and Return-Path",
+              "Where replies and bounces go. Another domain there is worth a look."
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 3,
+          "kicker": "Free tools",
+          "title": [
+            "More checks,",
+            "same domain."
+          ],
+          "items": [
+            [
+              "SPF checker",
+              "/tools/spf-checker",
+              "Reads the SPF record and counts its DNS lookups."
+            ],
+            [
+              "DKIM checker",
+              "/tools/dkim-checker",
+              "Finds the DKIM key under your selector or the common ones."
+            ],
+            [
+              "DMARC checker",
+              "/tools/dmarc-checker",
+              "Reads the DMARC policy and explains every tag."
+            ],
+            [
+              "BIMI checker",
+              "/tools/bimi-checker",
+              "Reads the BIMI record, the logo address and the certificate."
+            ],
+            [
+              "MX lookup",
+              "/tools/mx-lookup",
+              "Lists the mail servers and their addresses."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Header",
+            "questions."
+          ],
+          "items": [
+            [
+              "Is it safe to paste headers?",
+              "Headers hold addresses and server names, not the text of the email. Here they are read in memory for one answer and not stored or logged."
+            ],
+            [
+              "Why does one server show a long delay?",
+              "A queue, a spam filter or a retry after a refused attempt. Each server writes its own clock, so a server with a wrong clock can also look slow."
+            ],
+            [
+              "Can it tell if an email is phishing?",
+              "It shows the signs: a failed DMARC, replies to another domain, a signature from someone else. The decision stays with you."
+            ],
+            [
+              "Why are there no authentication results?",
+              "The receiving server adds them. Headers copied from your Sent folder were never received, so they have none."
+            ]
+          ]
+        },
+        {
+          "type": "shot",
+          "kicker": "Every day",
+          "title": [
+            "mailrust checks it",
+            "for you."
+          ],
+          "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
+          "shot": "tool-headers",
+          "alt": "Email header analyzer result: SPF, DKIM, DMARC verdicts and the route with delays",
+          "facts": [
+            [
+              "Plain words",
+              "Each problem says which record to change and how"
+            ],
+            [
+              "Every day",
+              "Each sending domain is rechecked once a day"
+            ],
+            [
+              "Push when listed",
+              "A notification the moment a domain or server gets listed"
+            ],
+            [
+              "Inbox test",
+              "Sends a test email and shows where it landed"
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Your own mail",
+        [
+          "Mail that arrives,",
+          "and replies too."
+        ],
+        "Install mailrust on a Linux server, connect your mailboxes and it watches every sending domain for you. Business edition, free for 14 days."
+      ]
+    },
+    "/tools/ptr-lookup": {
+      "tool": "ptr",
+      "meta_title": "PTR Record Lookup: Reverse DNS for Mail Servers | mailrust",
+      "meta_description": "Free PTR record lookup: find the reverse DNS name of any IP address or of a domain's mail servers, and check that the name leads back to the address.",
+      "n": "050",
+      "label": "PTR record lookup",
+      "kicker": "Free tool",
+      "title": [
+        "PTR record",
+        "lookup."
+      ],
+      "lead": "The PTR record lookup finds the reverse DNS name of an IP address and checks that the name points back to the same address. Type a domain to check the addresses of its mail servers.",
+      "sections": [
+        {
+          "type": "cells",
+          "cols": 3,
+          "numbered": true,
+          "kicker": "What it checks",
+          "title": [
+            "From address",
+            "to name, and back."
+          ],
+          "items": [
+            [
+              "The reverse name",
+              "The PTR record of the address, kept in the in-addr.arpa zone for IPv4 and ip6.arpa for IPv6.",
+              "7.113.0.203.in-addr.arpa"
+            ],
+            [
+              "The way back",
+              "The name's own A or AAAA record must hold the same address. Receivers call this forward-confirmed.",
+              "mail.example.com → 203.0.113.7"
+            ],
+            [
+              "A domain's servers",
+              "For a domain, the addresses of its first two mail servers are checked, the ones that usually send.",
+              "example.com"
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Why it matters",
+          "title": [
+            "Why mail",
+            "needs a PTR."
+          ],
+          "lead": "Receivers look at the sending address before they read a word of the email.",
+          "rows": [
+            [
+              "Gmail",
+              "Its sender guidelines ask for valid forward and reverse DNS on every sending address"
+            ],
+            [
+              "Other receivers",
+              "Many lower the score of, or refuse, mail from an address without a PTR"
+            ],
+            [
+              "Who sets it",
+              "The owner of the address: your hosting provider or ISP, not your DNS provider"
+            ],
+            [
+              "A good name",
+              "One under your own domain, such as mail.example.com, that resolves back to the address"
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 3,
+          "kicker": "Free tools",
+          "title": [
+            "More checks,",
+            "same domain."
+          ],
+          "items": [
+            [
+              "Email header analyzer",
+              "/tools/email-header-analyzer",
+              "Reads pasted headers: route, delays, SPF, DKIM and DMARC."
+            ],
+            [
+              "SPF checker",
+              "/tools/spf-checker",
+              "Reads the SPF record and counts its DNS lookups."
+            ],
+            [
+              "DKIM checker",
+              "/tools/dkim-checker",
+              "Finds the DKIM key under your selector or the common ones."
+            ],
+            [
+              "DMARC checker",
+              "/tools/dmarc-checker",
+              "Reads the DMARC policy and explains every tag."
+            ],
+            [
+              "BIMI checker",
+              "/tools/bimi-checker",
+              "Reads the BIMI record, the logo address and the certificate."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "PTR",
+            "questions."
+          ],
+          "items": [
+            [
+              "Why can't I add the PTR in my DNS?",
+              "The reverse zone belongs to whoever owns the address block. Hosting providers set it in their panel or on request."
+            ],
+            [
+              "Does the PTR have to name my domain?",
+              "It has to lead back to the address. A name under your own domain looks better to receivers, but the round trip is what they check."
+            ],
+            [
+              "What about mail sent through Google or Microsoft?",
+              "Then their servers send it and their PTR records count. Check your own server only if it sends mail itself."
+            ]
+          ]
+        },
+        {
+          "type": "shot",
+          "kicker": "Every day",
+          "title": [
+            "mailrust checks it",
+            "for you."
+          ],
+          "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
+          "shot": "tool-ptr",
+          "alt": "PTR lookup result for gmail.com: reverse DNS names of its mail servers",
+          "facts": [
+            [
+              "Plain words",
+              "Each problem says which record to change and how"
+            ],
+            [
+              "Every day",
+              "Each sending domain is rechecked once a day"
+            ],
+            [
+              "Push when listed",
+              "A notification the moment a domain or server gets listed"
+            ],
+            [
+              "Inbox test",
+              "Sends a test email and shows where it landed"
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Your own mail",
+        [
+          "Mail that arrives,",
+          "and replies too."
+        ],
+        "Install mailrust on a Linux server, connect your mailboxes and it watches every sending domain for you. Business edition, free for 14 days."
+      ]
+    },
+    "/tools/bimi-checker": {
+      "tool": "bimi",
+      "meta_title": "BIMI Checker: Look Up a BIMI Record, Logo and VMC | mailrust",
+      "meta_description": "Free BIMI checker: read the BIMI record of any domain, check the logo address and the mark certificate, and see whether DMARC is strict enough for it.",
+      "n": "051",
+      "label": "BIMI checker",
+      "kicker": "Free tool",
+      "title": [
+        "BIMI",
+        "checker."
+      ],
+      "lead": "The BIMI checker reads the BIMI record of a domain, checks the logo address and the mark certificate, and tells you whether DMARC enforces enough for mail services to show the logo.",
+      "sections": [
+        {
+          "type": "cells",
+          "cols": 2,
+          "numbered": true,
+          "kicker": "What BIMI needs",
+          "title": [
+            "Four things",
+            "before the logo."
+          ],
+          "items": [
+            [
+              "DMARC that enforces",
+              "A policy of quarantine or reject on all mail. With p=none the logo never shows.",
+              "v=DMARC1; p=quarantine"
+            ],
+            [
+              "An SVG logo",
+              "A square SVG in the Tiny Portable/Secure profile, served over HTTPS.",
+              "https://example.com/logo.svg"
+            ],
+            [
+              "A mark certificate",
+              "A VMC or CMC from a certificate authority. Gmail needs one of them, Apple Mail a VMC.",
+              "a=https://example.com/vmc.pem"
+            ],
+            [
+              "The record",
+              "A TXT record at default._bimi that ties it all together.",
+              "v=BIMI1; l=…; a=…"
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Where it shows",
+          "title": [
+            "Where the logo",
+            "appears."
+          ],
+          "lead": "Each mail service decides on its own, and they ask for different things.",
+          "rows": [
+            [
+              "Gmail",
+              "With a VMC or CMC, and a blue check with a VMC"
+            ],
+            [
+              "Apple Mail",
+              "With a VMC"
+            ],
+            [
+              "Yahoo Mail",
+              "Can show it without a certificate for senders with a good reputation"
+            ],
+            [
+              "Others",
+              "Support differs from service to service; many do not show it yet"
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 3,
+          "kicker": "Free tools",
+          "title": [
+            "More checks,",
+            "same domain."
+          ],
+          "items": [
+            [
+              "Email header analyzer",
+              "/tools/email-header-analyzer",
+              "Reads pasted headers: route, delays, SPF, DKIM and DMARC."
+            ],
+            [
+              "SPF checker",
+              "/tools/spf-checker",
+              "Reads the SPF record and counts its DNS lookups."
+            ],
+            [
+              "DKIM checker",
+              "/tools/dkim-checker",
+              "Finds the DKIM key under your selector or the common ones."
+            ],
+            [
+              "DMARC checker",
+              "/tools/dmarc-checker",
+              "Reads the DMARC policy and explains every tag."
+            ],
+            [
+              "MX lookup",
+              "/tools/mx-lookup",
+              "Lists the mail servers and their addresses."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "BIMI",
+            "questions."
+          ],
+          "items": [
+            [
+              "Does the checker fetch my logo?",
+              "No. It reads the record and checks the address. Mail services fetch the file and judge the SVG themselves."
+            ],
+            [
+              "What is the difference between a VMC and a CMC?",
+              "A VMC needs a registered trademark for the logo. A CMC needs proof the logo was in use for a year. Gmail accepts both."
+            ],
+            [
+              "Can I use BIMI without a certificate?",
+              "The record works without one, and Yahoo may show the logo. Gmail and Apple Mail will not."
+            ]
+          ]
+        },
+        {
+          "type": "shot",
+          "kicker": "Every day",
+          "title": [
+            "mailrust checks it",
+            "for you."
+          ],
+          "lead": "mailrust is a self-hosted mail client for teams. Its Deliverability screen runs these checks on every domain you send from, again every day, and tells you when one lands on a blacklist.",
+          "shot": "tool-bimi",
+          "alt": "BIMI checker result for paypal.com: the BIMI logo and mark certificate",
+          "facts": [
+            [
+              "Plain words",
+              "Each problem says which record to change and how"
+            ],
+            [
+              "Every day",
+              "Each sending domain is rechecked once a day"
+            ],
+            [
+              "Push when listed",
+              "A notification the moment a domain or server gets listed"
+            ],
+            [
+              "Inbox test",
+              "Sends a test email and shows where it landed"
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Your own mail",
+        [
+          "Mail that arrives,",
+          "and replies too."
+        ],
+        "Install mailrust on a Linux server, connect your mailboxes and it watches every sending domain for you. Business edition, free for 14 days."
+      ]
+    },
     "/alternatives/gmail": {
       "meta_title": "Gmail Alternative for Business: A Team Mail Client You Host | mailrust",
-      "meta_description": "A Gmail alternative for business teams: shared mailboxes, assignments, sequences and AI agents in a mail client on your own server. Keep Workspace or any IMAP host.",
+      "meta_description": "A Gmail alternative for business teams: shared mailboxes, assignments, sequences and AI agents in a mail client you host. Keep Workspace or any IMAP host.",
       "n": "045",
       "label": "Gmail alternative",
       "kicker": "Gmail alternative",
@@ -6104,7 +8200,7 @@
             [
               "How it is priced",
               [
-                "Mail client free; Business per mailbox",
+                "Mail client free and open source; Business per mailbox",
                 "Per user per month, by plan"
               ]
             ],
@@ -6189,8 +8285,8 @@
             "the app changes."
           ],
           "lead": "mailrust signs in to Google on Google's own page and works with the Workspace mailboxes you have. Nothing is migrated.",
-          "shot": "mail",
-          "alt": "Gmail alternative for business: the mailrust inbox with shared and personal mailboxes",
+          "shot": "categories",
+          "alt": "Gmail alternative: Primary, Newsletters and Updates tabs over your Gmail mailbox in mailrust",
           "facts": [
             [
               "Google Workspace",
@@ -6315,8 +8411,8 @@
             "A full mail app,",
             "not a basic webmail."
           ],
-          "shot": "mail",
-          "alt": "Self-hosted email client: the mailrust inbox running on your own server",
+          "shot": "rules",
+          "alt": "Self-hosted email client: mail rules and reply snippets in mailrust settings",
           "facts": [
             [
               "Any mailbox",
@@ -6428,6 +8524,270 @@
           "on your server."
         ],
         "One command on a Linux server. Open the link it prints and connect your first mailbox."
+      ]
+    },
+    "/open-source-email-client": {
+      "meta_title": "Open Source Email Client for Teams, Self-Hosted (AGPL) | mailrust",
+      "meta_description": "An open source email client under the AGPL: read the code on GitHub, run it on your server and connect any IMAP mailbox. Team features have their own license.",
+      "n": "047",
+      "label": "Open source email client",
+      "kicker": "Open source",
+      "title": [
+        "Open source",
+        "email client."
+      ],
+      "lead": "mailrust is an open source email client: the mail app is published under the GNU AGPL v3, so you can read the code, run it on your own server and change it. Team tools for business, such as newsletters, sequences and AI agents, are in the same repository under a separate license.",
+      "cmd": "curl -fsSL https://mailrust.com/install.sh | sh",
+      "sections": [
+        {
+          "type": "facts",
+          "kicker": "The licence",
+          "title": [
+            "What is open,",
+            "what is not."
+          ],
+          "lead": "Files of the business edition carry their own licence header. Everything else is AGPL v3.",
+          "rows": [
+            [
+              "AGPL v3",
+              "The whole mail client: inbox, search, rules, shared mailboxes, calendar, contacts, OpenPGP, Gmail and Microsoft 365 sign-in"
+            ],
+            [
+              "Business licence",
+              "Newsletters, sequences, deliverability tools, AI agents over MCP, single sign-on and the audit log. Readable, paid to use"
+            ],
+            [
+              "Commercial licence",
+              "For companies that cannot meet the AGPL's terms. Write to us"
+            ]
+          ]
+        },
+        {
+          "type": "links",
+          "cols": 2,
+          "kicker": "The code",
+          "title": [
+            "Read it,",
+            "run it."
+          ],
+          "items": [
+            [
+              "The repository",
+              "https://github.com/mailrust/mailrust",
+              "The full source on GitHub: the mail client, the Business files and the documentation."
+            ],
+            [
+              "Report a bug or an idea",
+              "https://github.com/mailrust/mailrust/issues/new/choose",
+              "Issues on GitHub are read by the people who write the code."
+            ],
+            [
+              "Build from source",
+              "https://github.com/mailrust/mailrust#building-from-source",
+              "Rust 1.97 or newer: cargo build --release, and the binary is ready."
+            ],
+            [
+              "What's new",
+              "/docs/changelog",
+              "Every release, with what was added, fixed and closed for security."
+            ]
+          ]
+        },
+        {
+          "type": "shot",
+          "kicker": "The app",
+          "title": [
+            "Open code,",
+            "a finished app."
+          ],
+          "shot": "settings",
+          "alt": "Open source email client: mailboxes connected to mailrust with address and password",
+          "facts": [
+            [
+              "Language",
+              "Rust, one binary with the templates inside"
+            ],
+            [
+              "Storage",
+              "One SQLite file"
+            ],
+            [
+              "Runs on",
+              "Linux on x86_64 or ARM, or Docker"
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Open source",
+            "questions."
+          ],
+          "items": [
+            [
+              "Is mailrust free?",
+              "The mail client is free for any number of mailboxes, under the AGPL. Business is paid per mailbox."
+            ],
+            [
+              "What does the AGPL ask of me?",
+              "If you change mailrust and let people use your changed version over the network, you must offer them its source code. Using it unchanged asks nothing."
+            ],
+            [
+              "Can I contribute?",
+              "Bug reports and ideas are welcome as issues on GitHub. Pull requests are not accepted: all code is written by the mailrust team, so the whole project stays under one owner and one license."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Install",
+        [
+          "Read the code,",
+          "then run it."
+        ],
+        "One command on a Linux server, or build it from the repository."
+      ]
+    },
+    "/white-label-email-marketing": {
+      "meta_title": "White Label Email Marketing for Hosting Providers | mailrust",
+      "meta_description": "White label email marketing on your own server: newsletters and sequences under your brand, resold per mailbox to your customers. Mail itself stays free.",
+      "n": "048",
+      "label": "White label email marketing",
+      "kicker": "White label email marketing",
+      "title": [
+        "White label",
+        "email marketing."
+      ],
+      "lead": "White label email marketing lets you sell newsletters and sequences under your own name. mailrust runs on your server with your logo, colour and product name, and you turn its email marketing tools on for each customer mailbox that pays for them.",
+      "sections": [
+        {
+          "type": "shot",
+          "kicker": "Your brand",
+          "title": [
+            "Your name",
+            "on every screen."
+          ],
+          "lead": "Product name, accent colour and logo replace mailrust on the sign-in page, in the app and in its emails.",
+          "shot": "brand",
+          "alt": "White label email marketing: your product name, colour and logo in mailrust"
+        },
+        {
+          "type": "cells",
+          "kicker": "Your brand",
+          "title": [
+            "What carries",
+            "your name."
+          ],
+          "items": [
+            [
+              "Every screen",
+              "Your product name, accent colour and logo replace mailrust in the app."
+            ],
+            [
+              "The sign-in page",
+              "Customers sign in on your domain with their mailbox address and password."
+            ],
+            [
+              "The phone app",
+              "The app installed on a phone shows your name and icon."
+            ],
+            [
+              "Your address",
+              "It runs on a domain you choose, such as mail.yourhost.com, with HTTPS on its own."
+            ]
+          ]
+        },
+        {
+          "type": "cells",
+          "numbered": true,
+          "kicker": "What you resell",
+          "title": [
+            "Email marketing,",
+            "per mailbox."
+          ],
+          "items": [
+            [
+              "Newsletters",
+              "Lists, sign-up forms for your customers' sites, scheduled issues and results."
+            ],
+            [
+              "Sequences",
+              "Follow-up steps that stop when the person replies."
+            ],
+            [
+              "Deliverability",
+              "Checks of SPF, DKIM and DMARC records, blocklist watch and warm-up."
+            ],
+            [
+              "Moving in",
+              "Subscribers come over from Mailchimp, Brevo, Kit, MailerLite and others, without the people who left."
+            ]
+          ]
+        },
+        {
+          "type": "facts",
+          "kicker": "Reselling",
+          "title": [
+            "How reselling",
+            "works."
+          ],
+          "lead": "You decide who gets the email marketing tools and what they pay.",
+          "rows": [
+            [
+              "Per mailbox",
+              "Business is on for the customers who pay for it; the others keep free mail."
+            ],
+            [
+              "From your billing",
+              "The hosting API turns Business on and off and reads what to bill."
+            ],
+            [
+              "Your cost",
+              "$4 a mailbox a month for the first 100, then $3 up to 500 and $2 up to 1000."
+            ],
+            [
+              "No minimum",
+              "You pay for the highest day of each month, nothing up front."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "kicker": "Questions",
+          "title": [
+            "Before you",
+            "resell it."
+          ],
+          "items": [
+            [
+              "Who is it for?",
+              "Whoever runs the mail server: a hosting provider, or an agency that hosts its clients' mail on its own server. The brand shows in hosting mode, where customers sign in with their mailbox."
+            ],
+            [
+              "Where does the mail live?",
+              "On your mail server. mailrust connects to it over IMAP and SMTP and keeps its own data on your machine; nothing goes through mailrust.com."
+            ],
+            [
+              "Can customers see each other?",
+              "No. Each customer domain is a space of its own: its people, shared mailboxes and directory stay inside it."
+            ],
+            [
+              "What if a customer stops paying?",
+              "Turn Business off for that mailbox. Its sequences and newsletters pause, and the mail keeps working."
+            ]
+          ]
+        }
+      ],
+      "cta": [
+        "Partner",
+        [
+          "Resell it",
+          "under your name."
+        ],
+        "Sign up online and the partner key arrives at once. You pay at the end of each month for what was used.",
+        "/hosting",
+        "See partner terms"
       ]
     }
   }

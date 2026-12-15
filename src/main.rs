@@ -23,8 +23,10 @@ mod dns;
 mod docs;
 mod files;
 mod domain;
+mod headers;
 mod health;
 mod hooks;
+mod hosting;
 mod i18n;
 mod imap;
 mod ics;
@@ -606,6 +608,8 @@ async fn serve(key: crypto::MasterKey, db: store::Store, dir: PathBuf) -> Result
         async move { trust::settle_all(&db).await }
     });
 
+    // A host's brand is in the dictionary from the first page.
+    hosting::refresh(&db);
     worker::spawn(db.clone(), key.clone(), dir.clone(), pool.clone());
 
     // In front of all handlers, the peer's honest address (see `tls`);

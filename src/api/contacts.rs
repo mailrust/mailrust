@@ -140,7 +140,7 @@ fn build(
 
     let page = params.page.unwrap_or(1).max(1);
     // The directory is small and is filtered whole: the page is cut here.
-    let directory: Vec<Shared> = if shared_open { state.store.directory(&params.q)? } else { Vec::new() };
+    let directory: Vec<Shared> = if shared_open { state.store.directory(&user.space, &params.q)? } else { Vec::new() };
     let total = if groups_open {
         0
     } else if shared_open {
@@ -272,7 +272,7 @@ fn build(
     } else if params.q.trim().is_empty() {
         total
     } else {
-        state.store.directory("").map(|all| all.len() as i64).unwrap_or(0)
+        state.store.directory(&user.space, "").map(|all| all.len() as i64).unwrap_or(0)
     };
 
     let template = state.templates.get_template("contacts.html")?;
@@ -696,7 +696,7 @@ pub async fn export(State(state): State<AppState>, jar: CookieJar, Query(query):
     };
 
     let shared = query.shared.is_some();
-    let contacts = match if shared { state.store.directory_cards() } else { state.store.all_contacts(user.id) } {
+    let contacts = match if shared { state.store.directory_cards(&user.space) } else { state.store.all_contacts(user.id) } {
         Ok(list) => list,
         Err(e) => return render_error(e),
     };

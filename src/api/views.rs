@@ -606,6 +606,8 @@ pub fn render_gate(
         error => error,
         step => step,
         demo => crate::demo::on(),
+        // Hosting mode: people sign in with their mailbox address and its password.
+        mailbox => crate::hosting::setup(&state.store).ready(),
         // Single sign-on is set up: the page has a button with the service name.
         sso => Some(state.store.sso_shown()).filter(|shown| shown.ready).map(|shown| shown.label),
     });
@@ -1104,6 +1106,7 @@ pub(crate) async fn do_unsubscribe(
         let config = crate::mailops::smtp_config(&state.store, &state.key, account)?;
 
         crate::smtp::send(&config, &account.email, &prepared).await?;
+        crate::hosting::spent(&state.store, account.id, 1);
         tracing::info!("unsubscribe by email to {addr}");
         return Ok(true);
     }

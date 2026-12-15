@@ -126,7 +126,7 @@
     <div class="dock__list" data-dock-list></div>
   </div>
 
-  {% if shell.demo %}<p class="rail__demo" data-demo>{{ t.demo_note }}</p>{% endif %}
+  {% if shell.demo %}<p class="rail__demo" data-demo>{{ t.demo_note }}<span class="rail__demo-version">{{ t.demo_version | replace("{version}", shell.version) }} · <a class="link" href="/docs/changelog">{{ t.news_what }}</a></span></p>{% endif %}
   <div class="rail__foot">
     <a class="rail__user" href="/settings">
       {{ ui.avatar(shell.user_initial, shell.user_tone, ("/avatar/" ~ shell.avatar) if shell.avatar else "", "sm") }}

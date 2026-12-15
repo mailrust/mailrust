@@ -21,6 +21,7 @@ pub mod files;
 pub mod folders;
 pub mod grants;
 pub mod hooks;
+pub mod hosting;
 pub mod followups;
 pub mod labels;
 pub mod licenses;
@@ -57,7 +58,7 @@ use anyhow::{Context, Result};
 use rusqlite::Connection;
 
 /// The current schema version. Raised by one with every new migration.
-const SCHEMA_VERSION: i64 = 69;
+const SCHEMA_VERSION: i64 = 70;
 
 /// The schema number this build knows, for the administrator console.
 pub fn schema_version() -> i64 {
@@ -168,6 +169,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("schema_067_big_mailbox_indexes.sql"),
     include_str!("schema_068_polar.sql"),
     include_str!("schema_069_campaign_starts.sql"),
+    include_str!("schema_070_hosting.sql"),
 ];
 
 #[derive(Clone)]

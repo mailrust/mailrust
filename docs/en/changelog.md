@@ -2,6 +2,27 @@
 
 Every release, newest first. Update with `sudo mailrust update`, or run the installer again.
 
+## 1.1.0
+
+December 15, 2026. Hosting mode: one mailrust for all the mailboxes of a hosting provider.
+
+### New
+
+- Hosting mode in **Admin → Hosting**: customers sign in with their mailbox address and its password, checked by your IMAP server. The person and the mailbox are created at the first sign-in; no second account.
+- A space per customer domain: its people, shared mailboxes, directory and suggestions stay inside the domain.
+- Your brand in **Admin → Brand**: your product name, accent colour and logo on every screen, on the sign-in page and in the emails mailrust writes.
+- Business per mailbox: turn it on only for the mailboxes that pay for it. Mail itself works for everyone and never stops when a license ends.
+- The hosting API `/api/hosting/v1`: add, suspend and remove mailboxes, domains with a mail server of their own, and usage to bill in one request.
+- Protection for your mail server: the visitor's address goes to IMAP, so fail2ban bans the one guessing passwords, not mailrust. A mailbox whose password stopped working is not tried again until someone signs in with the right one.
+- A daily sending limit per customer mailbox, 500 by default; campaigns and newsletters wait for the next day.
+- Customer mailboxes nobody opened for 14 days and without Business sync every 6 hours instead of holding a connection open.
+- Hosting partner licenses are billed each month by the most mailboxes with Business on any day of that month.
+
+### Changed
+
+- Agents and Licenses open without reloading the page.
+- A new app icon: the dark mark on lime.
+
 ## 1.0.0
 
 The first open source release. The source code is public under AGPL-3.0; Business features are under the Business license.

@@ -64,5 +64,5 @@ mailrust version
 ```
 
 ```text
-mailrust 1.0.0 (schema 69)
+mailrust 1.1.0 (schema 70)
 ```

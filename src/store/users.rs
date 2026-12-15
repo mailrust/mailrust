@@ -25,6 +25,32 @@ pub struct User {
     pub display_name: String,
     pub role: Role,
     pub is_active: bool,
+    /// The customer of a host this person belongs to: the domain of their address. Empty
+    /// on an ordinary installation and for the host's own staff. See `crate::hosting`.
+    pub space: String,
+    /// Business is on for this person. Always on an ordinary installation: there the
+    /// license decides.
+    pub business: bool,
+    /// The person signs in with their mailbox and its password, checked by the mail
+    /// server: there is no password of ours to change or reset.
+    pub mailbox: bool,
+}
+
+/// The columns `row_to_user` reads, in its order, for a table aliased `u`.
+pub(crate) const USER_COLUMNS: &str = "u.id, u.login, u.display_name, u.role, u.is_active, u.space, u.business, u.origin";
+
+/// A row of `USER_COLUMNS`.
+pub(crate) fn row_to_user(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
+    Ok(User {
+        id: row.get(0)?,
+        login: row.get(1)?,
+        display_name: row.get(2)?,
+        role: if row.get::<_, String>(3)? == "admin" { Role::Admin } else { Role::User },
+        is_active: row.get::<_, i64>(4)? != 0,
+        space: row.get(5)?,
+        business: row.get::<_, i64>(6)? != 0,
+        mailbox: row.get::<_, String>(7)? == "mailbox",
+    })
 }
 
 /// Data for connecting a mailbox. The passwords here are still in plain text:
@@ -138,22 +164,9 @@ impl Store {
         self.with_conn(|conn| {
             let user = conn
                 .query_row(
-                    "SELECT id, login, display_name, role, is_active
-                     FROM users WHERE login = ?1",
+                    &format!("SELECT {USER_COLUMNS} FROM users u WHERE u.login = ?1"),
                     params![login],
-                    |row| {
-                        Ok(User {
-                            id: row.get(0)?,
-                            login: row.get(1)?,
-                            display_name: row.get(2)?,
-                            role: if row.get::<_, String>(3)? == "admin" {
-                                Role::Admin
-                            } else {
-                                Role::User
-                            },
-                            is_active: row.get::<_, i64>(4)? != 0,
-                        })
-                    },
+                    row_to_user,
                 )
                 .optional()?;
             Ok(user)
@@ -285,7 +298,7 @@ impl Store {
         let stored: Option<String> = self.with_conn(|conn| {
             Ok(conn
                 .query_row(
-                    "SELECT password_hash FROM users WHERE login = ?1 AND is_active = 1",
+                    "SELECT password_hash FROM users WHERE login = ?1 AND is_active = 1 AND origin = 'local'",
                     params![login],
                     |row| row.get(0),
                 )
@@ -446,6 +459,15 @@ impl Store {
         );
 
         self.with_conn(|conn| {
+            // A mailbox is shared only inside its owner's space (see src/hosting.rs). On an
+            // ordinary installation everyone is in the one empty space.
+            let neighbour: bool = conn.query_row(
+                "SELECT EXISTS (SELECT 1 FROM users u, accounts a JOIN users o ON o.id = a.user_id
+                                WHERE u.id = ?2 AND a.id = ?1 AND u.space = o.space)",
+                params![account_id, user_id],
+                |row| row.get(0),
+            )?;
+            anyhow::ensure!(neighbour, crate::i18n::told("told_no_person"));
             conn.execute(
                 "INSERT INTO account_access (account_id, user_id, level, created_at)
                  VALUES (?1, ?2, ?3, ?4)
@@ -530,22 +552,8 @@ impl Store {
 
     pub fn list_users(&self) -> Result<Vec<User>> {
         self.with_conn(|conn| {
-            let mut stmt = conn.prepare(
-                "SELECT id, login, display_name, role, is_active FROM users ORDER BY login",
-            )?;
-            let rows = stmt.query_map([], |row| {
-                Ok(User {
-                    id: row.get(0)?,
-                    login: row.get(1)?,
-                    display_name: row.get(2)?,
-                    role: if row.get::<_, String>(3)? == "admin" {
-                        Role::Admin
-                    } else {
-                        Role::User
-                    },
-                    is_active: row.get::<_, i64>(4)? != 0,
-                })
-            })?;
+            let mut stmt = conn.prepare(&format!("SELECT {USER_COLUMNS} FROM users u ORDER BY u.login"))?;
+            let rows = stmt.query_map([], row_to_user)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })
     }
@@ -804,24 +812,14 @@ impl Store {
         self.with_conn(|conn| {
             let user = conn
                 .query_row(
-                    "SELECT u.id, u.login, u.display_name, u.role, u.is_active
-                     FROM sessions s
-                     JOIN users u ON u.id = s.user_id
-                     WHERE s.token_hash = ?1 AND s.expires_at > ?2 AND u.is_active = 1",
+                    &format!(
+                        "SELECT {USER_COLUMNS}
+                         FROM sessions s
+                         JOIN users u ON u.id = s.user_id
+                         WHERE s.token_hash = ?1 AND s.expires_at > ?2 AND u.is_active = 1"
+                    ),
                     params![hash, now],
-                    |row| {
-                        Ok(User {
-                            id: row.get(0)?,
-                            login: row.get(1)?,
-                            display_name: row.get(2)?,
-                            role: if row.get::<_, String>(3)? == "admin" {
-                                Role::Admin
-                            } else {
-                                Role::User
-                            },
-                            is_active: row.get::<_, i64>(4)? != 0,
-                        })
-                    },
+                    row_to_user,
                 )
                 .optional()?;
 
