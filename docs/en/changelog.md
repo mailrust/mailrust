@@ -2,6 +2,23 @@
 
 Every release, newest first. Update with `sudo mailrust update`, or run the installer again.
 
+## 1.2.0
+
+December 16, 2026. The interface in ten languages.
+
+### New
+
+- Eight new interface languages: German, Dutch, French, Spanish, Italian, Polish, Brazilian Portuguese and Czech, next to English and Russian. mailrust picks the browser's language; the switch is on the sign-in page and in **Settings**.
+- Numbers, dates and counted words follow each language: "1.234,5" in German, "1 234,5" in French, "21 wiadomości" in Polish, "0 message" in French.
+- Ready campaign chains and newsletter layouts are written in every language, with a greeting that reads right with a name and without one.
+- **Translate** in the editor offers your own language next to English.
+
+### Changed
+
+- The check before a campaign starts catches the places left for your words in every language: "[ergänzen: …]", "[à compléter : …]", "[uzupełnij: …]" and the rest.
+- The language list on the sign-in page opens upwards, so all ten languages fit on the screen.
+- A card title on a narrow screen keeps room for its words: the buttons beside it move under it instead of squeezing it.
+
 ## 1.1.0
 
 December 15, 2026. Hosting mode: one mailrust for all the mailboxes of a hosting provider.

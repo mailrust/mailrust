@@ -76,7 +76,7 @@ pub fn buckets(days: i64, today: i64) -> Vec<Bucket> {
 pub fn day_words(day: i64, dict: &crate::when::Dict) -> String {
     let date = date_of(day);
     let month = dict.get("months_short").and_then(|list| list.split(',').nth(date.month0() as usize)).map(str::trim).unwrap_or_default();
-    format!("{} {month}", date.day())
+    format!("{} {month}", crate::when::day_of_month(dict, date.day()))
 }
 
 /// Spreads a per-day count over the columns.
@@ -145,7 +145,7 @@ pub fn span_short(seconds: i64, words: &Words) -> String {
     let (per, unit) = if minutes < 24 * 60 { (60, "stats_unit_hour") } else { (24 * 60, "stats_unit_day") };
     let tenths = (minutes * 10 + per / 2) / per;
     // The fraction is written as is customary in the language: a comma in Russian, a dot in English.
-    let point = if words.locale == "ru" { ',' } else { '.' };
+    let (_, point) = crate::i18n::number_marks(words.locale);
     match tenths % 10 {
         0 => format!("{} {}", tenths / 10, words.get(unit)),
         part => format!("{}{point}{part} {}", tenths / 10, words.get(unit)),
@@ -288,7 +288,7 @@ impl Words<'_> {
 pub fn grouped(value: i64, locale: &str) -> String {
     let digits = value.unsigned_abs().to_string();
     // In Russian digit groups are separated by a non-breaking space: the number does not wrap.
-    let gap = if locale == "ru" { '\u{a0}' } else { ',' };
+    let (gap, _) = crate::i18n::number_marks(locale);
     let mut out = String::with_capacity(digits.len() + digits.len() / 3 + 1);
     if value < 0 {
         out.push('−');
@@ -618,12 +618,12 @@ pub fn marks(buckets: &[Bucket], dict: &crate::when::Dict) -> Vec<Mark> {
         .enumerate()
         .map(|(index, bucket)| {
             let (start, end) = (date_of(bucket.from), date_of(bucket.to - 1));
-            let day = format!("{} {}", start.day(), month(start));
+            let day = format!("{} {}", crate::when::day_of_month(dict, start.day()), month(start));
             let (label, read) = if longest > 7 {
                 let label = if index == 0 || start.month() == 1 { format!("{} {}", month(start), start.year()) } else { month(start) };
                 (label, format!("{} {}", names.get(start.month0() as usize).cloned().unwrap_or_default(), start.year()))
             } else if longest > 1 && end > start {
-                let read = format!("{day} — {} {}", end.day(), month(end));
+                let read = format!("{day} — {} {}", crate::when::day_of_month(dict, end.day()), month(end));
                 (day, read)
             } else {
                 (day.clone(), day)

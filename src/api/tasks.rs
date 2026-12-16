@@ -460,7 +460,7 @@ mod tests {
         };
         assert_eq!(told_key(&check().unwrap_err()), "told_task_empty");
         // Every key that may travel into the address has words.
-        for locale in ["ru", "en"] {
+        for (locale, _) in crate::i18n::available() {
             let dict = i18n::dictionary(locale);
             for key in ["told_task_failed", "told_task_empty", "told_task_many", "told_no_task", "told_no_message", "task_added", "task_saved"] {
                 assert!(dict.get(key).is_some_and(|word| !word.is_empty()), "{locale}: no words for {key}");

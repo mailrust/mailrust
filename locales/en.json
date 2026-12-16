@@ -918,7 +918,6 @@
   "assist_friendly": "Friendlier",
   "assist_fix": "Fix mistakes only",
   "assist_english": "Translate to English",
-  "assist_russian": "Translate to Russian",
   "assist_setup": "The assistant drafts and polishes messages, summarises long ones and answers questions about your mail. It needs an Anthropic key to work.",
   "assist_setup_go": "Connect in settings",
   "assist_writing": "Writing…",
@@ -3010,5 +3009,7 @@
   "hosting_server_drop": "Back to the main server",
   "hosting_server_bad": "Name the domain and both servers",
   "hosting_needs_license": "The API, your brand and Business per mailbox come with a Business license. Mail itself works without one and never stops when a license ends.",
-  "hosting_month_peak": "This month's highest day: {n} with Business."
+  "hosting_month_peak": "This month's highest day: {n} with Business.",
+  "date_day": "{day}",
+  "assist_native": "Translate into my language"
 }

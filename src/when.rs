@@ -123,6 +123,24 @@ fn word(dict: &Dict, key: &str) -> String {
     dict.get(key).cloned().unwrap_or_default()
 }
 
+/// The day of the month as the language writes it before a month: "5" in most languages,
+/// "5." in German and Czech ("5. Oktober"). The form is the dictionary's `date_day`.
+pub fn day_of_month(dict: &Dict, day: u32) -> String {
+    match dict.get("date_day") {
+        Some(form) if form.contains("{day}") => form.replace("{day}", &day.to_string()),
+        _ => day.to_string(),
+    }
+}
+
+/// A weekday inside a sentence: "on thursday" in the languages that write weekdays in small
+/// letters, while English and German always write them with a capital.
+pub fn weekday_inline(dict: &Dict, weekday: &str) -> String {
+    match dict.get("locale_code").map(String::as_str) {
+        Some("en" | "de") => weekday.to_string(),
+        _ => weekday.to_lowercase(),
+    }
+}
+
 /// How many days ago that day was: 0 is today, 1 yesterday, −1 tomorrow.
 fn days_ago(moment: &DateTime<Local>) -> i64 {
     (Local::now().date_naive() - moment.date_naive()).num_days()
@@ -156,10 +174,10 @@ pub fn day_label(timestamp: i64, dict: &Dict) -> String {
         1 => word(dict, "day_yesterday"),
         2..=6 => {
             let weekday = word(dict, &format!("weekday_{}", moment.weekday().num_days_from_monday()));
-            format!("{weekday}, {} {month}", moment.day())
+            format!("{weekday}, {} {month}", day_of_month(dict, moment.day()))
         }
-        _ if moment.year() == Local::now().year() => format!("{} {month}", moment.day()),
-        _ => format!("{} {month} {}", moment.day(), moment.year()),
+        _ if moment.year() == Local::now().year() => format!("{} {month}", day_of_month(dict, moment.day())),
+        _ => format!("{} {month} {}", day_of_month(dict, moment.day()), moment.year()),
     }
 }
 
@@ -172,7 +190,7 @@ pub fn date_long(timestamp: i64, dict: &Dict) -> String {
     };
     let weekday = word(dict, &format!("weekday_{}", moment.weekday().num_days_from_monday()));
     let month = listed(dict, "months_full", moment.month0() as usize);
-    format!("{weekday}, {} {month}", moment.day())
+    format!("{weekday}, {} {month}", day_of_month(dict, moment.day()))
 }
 
 /// A short date: "5 Oct", and in another year "5 Oct 2025".
@@ -185,9 +203,9 @@ pub fn date_short(timestamp: i64, dict: &Dict) -> String {
     let month = listed(dict, "months_short", moment.month0() as usize);
 
     if moment.year() == Local::now().year() {
-        format!("{} {month}", moment.day())
+        format!("{} {month}", day_of_month(dict, moment.day()))
     } else {
-        format!("{} {month} {}", moment.day(), moment.year())
+        format!("{} {month} {}", day_of_month(dict, moment.day()), moment.year())
     }
 }
 
@@ -209,7 +227,7 @@ pub fn full(timestamp: i64, dict: &Dict) -> String {
         return String::new();
     };
     let month = listed(dict, "months_short", moment.month0() as usize);
-    format!("{} {month} {}, {}", moment.day(), moment.year(), moment.format("%H:%M"))
+    format!("{} {month} {}, {}", day_of_month(dict, moment.day()), moment.year(), moment.format("%H:%M"))
 }
 
 /// Time without words, `2026-10-09 14:05`, by the person's clock.

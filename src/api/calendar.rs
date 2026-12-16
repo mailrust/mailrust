@@ -198,9 +198,9 @@ fn build(
     let sunday = monday + chrono::Duration::days(6);
     let month_of = |date: chrono::NaiveDate| months.get(date.month0() as usize).cloned().unwrap_or_default();
     let title = if monday.month() == sunday.month() {
-        format!("{} — {} {}", monday.day(), sunday.day(), month_of(sunday))
+        format!("{} — {} {}", crate::when::day_of_month(&ctx.dict, monday.day()), crate::when::day_of_month(&ctx.dict, sunday.day()), month_of(sunday))
     } else {
-        format!("{} {} — {} {}", monday.day(), month_of(monday), sunday.day(), month_of(sunday))
+        format!("{} {} — {} {}", crate::when::day_of_month(&ctx.dict, monday.day()), month_of(monday), crate::when::day_of_month(&ctx.dict, sunday.day()), month_of(sunday))
     };
 
     let template = state.templates.get_template("calendar.html")?;

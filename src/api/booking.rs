@@ -59,13 +59,14 @@ fn listed(dict: &Dict, key: &str, index: usize) -> String {
 
 /// A day in short: "Thu, 15 Oct".
 fn day_short(day: NaiveDate, dict: &Dict) -> String {
-    format!("{}, {} {}", listed(dict, "weekdays_short", day.weekday().num_days_from_monday() as usize), day.day(), listed(dict, "months_short", day.month0() as usize))
+    format!("{}, {} {}", listed(dict, "weekdays_short", day.weekday().num_days_from_monday() as usize), crate::when::day_of_month(dict, day.day()), listed(dict, "months_short", day.month0() as usize))
 }
 
 /// A day in full: "Thursday, 15 October".
 fn day_long(day: NaiveDate, dict: &Dict) -> String {
-    let weekday = dict.get(&format!("weekday_{}", day.weekday().num_days_from_monday())).cloned().unwrap_or_default().to_lowercase();
-    format!("{weekday}, {} {}", day.day(), listed(dict, "months_full", day.month0() as usize))
+    let weekday = dict.get(&format!("weekday_{}", day.weekday().num_days_from_monday())).cloned().unwrap_or_default();
+    let weekday = crate::when::weekday_inline(dict, &weekday);
+    format!("{weekday}, {} {}", crate::when::day_of_month(dict, day.day()), listed(dict, "months_full", day.month0() as usize))
 }
 
 fn clock(at: i64, zone: Tz) -> String {

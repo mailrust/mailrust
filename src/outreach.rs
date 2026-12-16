@@ -1840,7 +1840,7 @@ pub async fn sort_replies(store: &Store, key: &MasterKey) -> Result<usize> {
             continue;
         }
 
-        let language = if campaign.lang == "ru" { "Russian" } else { "English" };
+        let language = crate::i18n::english_name(&campaign.lang);
         let sorted = match crate::assist::sort_reply(&access, &own, language).await {
             Ok(sorted) => sorted,
             Err(e) => {

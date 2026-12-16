@@ -241,8 +241,8 @@ fn plural_filter(state: &minijinja::State, count: i64, base: String) -> String {
             .and_then(|value| value.as_str().map(str::to_string))
     };
 
-    let russian = word("locale_code").as_deref() == Some("ru");
-    let form = crate::i18n::plural_form(russian, count);
+    let locale = word("locale_code").unwrap_or_else(|| crate::i18n::FALLBACK.to_string());
+    let form = crate::i18n::plural_form(&locale, count);
 
     match word(&format!("{base}_{form}")).or_else(|| word(&format!("{base}_many"))) {
         Some(found) => format!("{count} {found}"),

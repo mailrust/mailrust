@@ -254,7 +254,7 @@
   "self_facts": [
     [
       "One static binary",
-      "No runtime, no containers required, no database server. Copy it, run it, done. The download is 19 MB."
+      "No runtime, no containers required, no database server. Copy it, run it, done. The download is 24 MB."
     ],
     [
       "HTTPS by itself",
@@ -5289,7 +5289,7 @@
             [
               "Languages",
               [
-                "English and Russian",
+                "10, from English and German to Polish and Czech",
                 "Over 80"
               ]
             ]
@@ -5381,7 +5381,7 @@
           "rows": [
             [
               "Your users need many languages",
-              "Roundcube is translated into over 80. mailrust speaks English and Russian."
+              "Roundcube is translated into over 80. mailrust speaks 10: English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Czech and Russian."
             ],
             [
               "You rely on Roundcube plugins",

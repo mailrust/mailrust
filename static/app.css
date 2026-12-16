@@ -2267,10 +2267,12 @@ details[open] > [data-tip]::after {
   min-height: var(--h-xs);
 }
 
-/* The title shrinks, the buttons on the right do not: on a narrow screen a long name
-   goes into an ellipsis rather than pushing the buttons under each other. */
+/* The buttons on the right never part from each other. The title keeps room for a few
+   words: when it and the buttons do not fit side by side (a narrow screen, a long
+   language), the buttons go under the title together rather than squeezing it into a
+   column of letters that runs over them. */
 .card__head > .card__title {
-  flex: 1 1 0%;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 

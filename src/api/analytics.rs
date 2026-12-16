@@ -1205,7 +1205,7 @@ mod tests {
 
     #[test]
     fn every_assistant_task_and_every_tab_has_a_word() {
-        for locale in ["ru", "en"] {
+        for (locale, _) in crate::i18n::available() {
             let dict = i18n::dictionary(locale);
             for task in crate::assist::TASKS {
                 assert!(dict.get(&format!("stats_what_{task}")).is_some_and(|word| !word.is_empty()), "{locale}: stats_what_{task}");

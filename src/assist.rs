@@ -558,7 +558,8 @@ pub enum Task {
     /// Only mistakes, nothing more.
     Fix,
     English,
-    Russian,
+    /// Into the language of the person's interface: a German reads German, not Russian.
+    Native(&'static str),
 }
 
 impl Task {
@@ -571,23 +572,25 @@ impl Task {
             "friendly" => Self::Friendly,
             "fix" => Self::Fix,
             "english" => Self::English,
-            "russian" => Self::Russian,
+            // "russian" is the button's name from the days of two languages: a page
+            // left open since then still sends it.
+            "native" | "russian" => Self::Native(crate::i18n::english_name(crate::i18n::here())),
             _ => return None,
         })
     }
 
-    fn order(self) -> &'static str {
+    fn order(self) -> String {
         match self {
-            Self::Draft => "",
+            Self::Draft => String::new(),
             Self::Improve => {
-                "Rewrite this draft so it reads clearly and naturally. Keep the meaning, the language and roughly the length."
+                "Rewrite this draft so it reads clearly and naturally. Keep the meaning, the language and roughly the length.".into()
             }
-            Self::Shorter => "Make this draft noticeably shorter. Keep every fact, name, date and number; keep the language.",
-            Self::Formal => "Rewrite this draft in a more formal, businesslike tone. Keep the meaning and the language.",
-            Self::Friendly => "Rewrite this draft in a warmer, friendlier tone. Keep the meaning and the language.",
-            Self::Fix => "Fix spelling, grammar and punctuation in this draft. Change nothing else: not the wording, not the tone.",
-            Self::English => "Translate this draft into English. Keep the tone and every fact.",
-            Self::Russian => "Translate this draft into Russian. Keep the tone and every fact.",
+            Self::Shorter => "Make this draft noticeably shorter. Keep every fact, name, date and number; keep the language.".into(),
+            Self::Formal => "Rewrite this draft in a more formal, businesslike tone. Keep the meaning and the language.".into(),
+            Self::Friendly => "Rewrite this draft in a warmer, friendlier tone. Keep the meaning and the language.".into(),
+            Self::Fix => "Fix spelling, grammar and punctuation in this draft. Change nothing else: not the wording, not the tone.".into(),
+            Self::English => "Translate this draft into English. Keep the tone and every fact.".into(),
+            Self::Native(language) => format!("Translate this draft into {language}. Keep the tone and every fact."),
         }
     }
 }
@@ -657,7 +660,7 @@ pub async fn write(
         }
         other => {
             anyhow::ensure!(!draft.is_empty(), told("told_assist_nothing"));
-            ask.push_str(other.order());
+            ask.push_str(&other.order());
             ask.push_str(&format!("\n\n<draft>\n{draft}\n</draft>\n"));
         }
     }
@@ -1647,7 +1650,7 @@ mod tests {
 
     #[test]
     fn tasks_are_named_in_words() {
-        for name in ["draft", "improve", "shorter", "formal", "friendly", "fix", "english", "russian"] {
+        for name in ["draft", "improve", "shorter", "formal", "friendly", "fix", "english", "native", "russian"] {
             assert!(Task::parse(name).is_some(), "{name}");
         }
         assert!(Task::parse("delete-everything").is_none());

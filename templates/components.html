@@ -423,15 +423,20 @@
 
 
 {# ── The language switcher. As links: it works without a script, and the language
-   address can be sent to another person. #}
+   address can be sent to another person. Ten languages do not fit in a row of
+   buttons, so it is a menu: the button names the current language in its own words. #}
 {# `keep` is what else to keep in the address when switching language: "&token=…" on
    first launch, otherwise the key would be lost together with the previous language. #}
-{% macro locale_switch(locales, current, keep="") %}
-<div class="seg" role="group">
+{% macro locale_switch(locales, current, keep="", side="up") %}
+{% set ns = namespace(name=current) %}
+{% for code, name in locales %}{% if code == current %}{% set ns.name = name %}{% endif %}{% endfor %}
+{# On the sign-in pages and the home page the switch lives at the foot, and ten languages do not
+   fit under it: there the list opens upwards. In the settings it stands mid-page and opens down. #}
+{% call menu("globe", ns.name, ns.name, "btn btn--outline btn--sm", side) %}
   {% for code, name in locales %}
-  <a class="seg__item{% if code == current %} is-on{% endif %}" href="?lang={{ code }}{{ keep }}" hreflang="{{ code }}">{{ name }}</a>
+  {{ menu_link("?lang=" ~ code ~ keep, name, on=(code == current), attrs='hreflang="' ~ code ~ '" lang="' ~ code ~ '"') }}
   {% endfor %}
-</div>
+{% endcall %}
 {% endmacro %}
 
 

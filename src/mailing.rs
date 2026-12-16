@@ -2248,7 +2248,7 @@ mod tests {
 
     #[test]
     fn every_ready_layout_has_its_words_in_every_language_and_no_made_up_links() {
-        for locale in ["ru", "en"] {
+        for (locale, _) in crate::i18n::available() {
             let dict = crate::i18n::dictionary(locale);
             for name in STARTERS {
                 assert!(dict.get(&format!("mailing_tpl_{name}")).is_some_and(|w| !w.is_empty()), "{locale}: mailing_tpl_{name}");

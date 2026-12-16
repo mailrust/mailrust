@@ -918,7 +918,6 @@
   "assist_friendly": "Дружелюбнее",
   "assist_fix": "Только ошибки",
   "assist_english": "Перевести на английский",
-  "assist_russian": "Перевести на русский",
   "assist_setup": "Помощник пишет и правит письма, пересказывает длинные и отвечает на вопросы по почте. Чтобы он заработал, нужен ключ Anthropic.",
   "assist_setup_go": "Подключить в настройках",
   "assist_writing": "Пишу…",
@@ -3010,5 +3009,7 @@
   "hosting_server_drop": "Вернуть на основной сервер",
   "hosting_server_bad": "Укажи домен и оба сервера",
   "hosting_needs_license": "API, твой бренд и Business на ящик работают с лицензией Business. Сама почта работает и без неё и не останавливается, когда лицензия кончается.",
-  "hosting_month_peak": "Пик этого месяца: {n} с Business."
+  "hosting_month_peak": "Пик этого месяца: {n} с Business.",
+  "date_day": "{day}",
+  "assist_native": "Перевести на русский"
 }

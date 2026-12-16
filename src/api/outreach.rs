@@ -1726,7 +1726,7 @@ pub async fn review(
         _ => return said(word("review_title"), word("review_no_assistant")),
     };
     // The findings are in the campaign's language: the email is written in it.
-    let language = if campaign.lang == "ru" { "Russian" } else { "English" };
+    let language = crate::i18n::english_name(&campaign.lang);
     match crate::assist::review(&access, subject, body, language).await {
         Ok(remarks) if remarks.is_empty() => said(word("review_title"), word("review_fine")),
         Ok(remarks) => {

@@ -41,7 +41,7 @@ pub(crate) fn access(state: &AppState, user: &User) -> anyhow::Result<Access> {
 
 /// Which language to answer the person in: by their interface language.
 fn language_of(locale: &str) -> &'static str {
-    if locale == "ru" { "Russian" } else { "English" }
+    crate::i18n::english_name(locale)
 }
 
 fn fail(error: &anyhow::Error) -> Response {

@@ -70,8 +70,12 @@ const SPAM_WORDS: [&str; 22] = [
 ];
 
 /// The places a ready chain leaves for the person's words:
-/// "[fill in: what you do]". They must not go out like that.
-const BLANKS: [&str; 2] = ["[впишите", "[fill in"];
+/// "[fill in: what you do]". They must not go out like that. One mark per interface
+/// language, in lower case: the ready chains are written in each of them.
+const BLANKS: [&str; 10] = [
+    "[впишите", "[fill in", "[ergänzen", "[invullen", "[à compléter",
+    "[completa", "[da completare", "[uzupełnij", "[preencha", "[doplňte",
+];
 
 /// All findings for a campaign chain. `people` are those who may still get
 /// emails: it is counted by them who will lack data.
@@ -207,12 +211,18 @@ pub fn check(campaign: &Campaign, steps: &[Step], comeback: Option<&Step>, peopl
 
 /// A place for one's own words left in the text, whole, with the brackets.
 fn blank_in(text: &str) -> Option<String> {
-    let lower = text.to_lowercase();
-    let at = BLANKS.iter().filter_map(|mark| lower.find(mark)).min()?;
-    // The offset is in the lowercased text; for Cyrillic the byte lengths stay the same.
-    let tail = text.get(at..)?;
-    let end = tail.find(']').map(|end| end + 1).unwrap_or(tail.len());
-    Some(tail[..end].chars().take(80).collect())
+    // Each bracket of the text itself is compared with the marks, not an offset found in a
+    // lowercased copy: lowering changes the byte length of some letters ("ẞ" becomes "ß"),
+    // and the cut would then land beside the mark or inside a letter.
+    let longest = BLANKS.iter().map(|mark| mark.chars().count()).max().unwrap_or(0);
+    text.match_indices('[').find_map(|(at, _)| {
+        let tail = &text[at..];
+        let head: String = tail.chars().take(longest).flat_map(char::to_lowercase).collect();
+        BLANKS.iter().any(|mark| head.starts_with(mark)).then(|| {
+            let end = tail.find(']').map(|end| end + 1).unwrap_or(tail.len());
+            tail[..end].chars().take(80).collect()
+        })
+    })
 }
 
 #[cfg(test)]
@@ -291,6 +301,31 @@ mod tests {
         assert_eq!(detail("some_lack"), vec!["company · 2 / 3".to_string(), "name · 1 / 3".to_string()]);
     }
 
+    /// The ready chains leave places for the person's words in every interface language,
+    /// and each language words its mark its own way: every one of them must be caught.
+    #[test]
+    fn blanks_are_found_in_every_language() {
+        let all = crate::i18n::baked();
+        let en = &all.iter().find(|(code, _)| *code == "en").unwrap().1;
+        let with_blanks: Vec<&String> = en.iter().filter(|(_, text)| text.contains("[fill in")).map(|(key, _)| key).collect();
+        assert!(!with_blanks.is_empty());
+        for (code, dict) in &all {
+            for key in &with_blanks {
+                let found = blank_in(&dict[*key]);
+                // A long place is shown cut to 80 letters, so only its start is certain.
+                assert!(found.as_deref().is_some_and(|blank| blank.starts_with('[')), "{code} {key}: {found:?}");
+            }
+        }
+    }
+
+    /// Lowering a letter can change its length in bytes; the place is still cut whole.
+    #[test]
+    fn a_blank_after_a_letter_that_shrinks_is_cut_whole() {
+        assert_eq!(blank_in("GROẞE Grüße, [Ergänzen: Ihr Angebot] danke").as_deref(), Some("[Ergänzen: Ihr Angebot]"));
+        assert_eq!(blank_in("[À COMPLÉTER : votre offre]").as_deref(), Some("[À COMPLÉTER : votre offre]"));
+        assert_eq!(blank_in("Siehe [1] und [2]"), None);
+    }
+
     #[test]
     fn a_first_email_without_substitutions_and_without_opt_out_is_noticed() {
         let (_, mut campaign) = stand();
@@ -303,7 +338,7 @@ mod tests {
         assert_eq!(keys(&check(&campaign, &steps, None, &[])), vec![(Level::Warn, "no_personal", 1)]);
     }
 
-    /// Ready chains in both languages and for each goal: three emails,
+    /// Ready chains in every language and for each goal: three emails,
     /// reminder delays of at least two days, and the only thing in them that
     /// stops the launch is the places for the person's words. No email
     /// trips over its own check: no spam words, no shouting, no
@@ -313,7 +348,7 @@ mod tests {
         let (store, mut campaign) = stand();
         campaign.target_url = "https://fornax.test/vin".into();
         let folk = people(&store, &campaign, &[("olga@blog.test", "", ""), ("petr@shop.test", "Petr", "Acme")]);
-        for locale in ["ru", "en"] {
+        for (locale, _) in crate::i18n::available() {
             let dict = crate::i18n::dictionary(locale);
             for goal in crate::store::outreach::GOALS.iter().filter(|goal| **goal != "plain") {
                 let steps: Vec<Step> = (1..=3)

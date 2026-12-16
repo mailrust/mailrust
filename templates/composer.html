@@ -162,7 +162,10 @@
              whether to accept the fix is decided by the person. #}
           <button class="pop__item" type="button" data-assist-proof><span>{{ t.assist_proof }}</span></button>
           <button class="pop__item" type="button" data-assist-task="english"><span>{{ t.assist_english }}</span></button>
-          <button class="pop__item" type="button" data-assist-task="russian"><span>{{ t.assist_russian }}</span></button>
+          {# Into the person's own language; for English it would repeat the line above. #}
+          {% if t.locale_code != "en" %}
+          <button class="pop__item" type="button" data-assist-task="native"><span>{{ t.assist_native }}</span></button>
+          {% endif %}
           {% else %}
           <div class="stack gap-2 pop__form">
             <p class="field__hint">{{ t.assist_setup }}</p>

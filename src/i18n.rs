@@ -18,10 +18,25 @@ pub const FALLBACK: &str = "ru";
 type Dictionary = HashMap<String, String>;
 
 /// The product's languages: the code and the baked dictionary.
-const SOURCES: [(&str, &str); 2] = [
+const SOURCES: [(&str, &str); 10] = [
     ("ru", include_str!("../locales/ru.json")),
     ("en", include_str!("../locales/en.json")),
+    ("de", include_str!("../locales/de.json")),
+    ("nl", include_str!("../locales/nl.json")),
+    ("fr", include_str!("../locales/fr.json")),
+    ("es", include_str!("../locales/es.json")),
+    ("it", include_str!("../locales/it.json")),
+    ("pl", include_str!("../locales/pl.json")),
+    ("pt", include_str!("../locales/pt.json")),
+    ("cs", include_str!("../locales/cs.json")),
 ];
+
+/// Each language's own dictionary as baked, without words filled in from another: for tests
+/// elsewhere that read what a language says, not what the interface would show.
+#[cfg(test)]
+pub(crate) fn baked() -> Vec<(&'static str, HashMap<String, String>)> {
+    SOURCES.iter().map(|(code, raw)| (*code, serde_json::from_str(raw).unwrap())).collect()
+}
 
 fn parse(sources: impl Iterator<Item = (&'static str, String)>) -> HashMap<&'static str, Dictionary> {
     let mut map = HashMap::new();
@@ -155,10 +170,13 @@ pub fn forget_brand() {
 
 fn plain_dictionary(locale: &str) -> Dictionary {
     let all = dictionaries();
-    let base = all.get(FALLBACK).cloned().unwrap_or_default();
+    // A missing word is taken from the language the person most likely reads after their own:
+    // English for everyone but Russian, which is the default.
+    let filler = if all.contains_key(locale) && locale != FALLBACK { "en" } else { FALLBACK };
+    let base = all.get(filler).cloned().unwrap_or_default();
 
     match all.get(locale) {
-        Some(dict) if locale != FALLBACK => {
+        Some(dict) if locale != filler => {
             let mut merged = base;
             for (key, value) in dict {
                 merged.insert(key.clone(), value.clone());
@@ -197,34 +215,76 @@ pub fn pick_from_header(header: Option<&str>) -> &'static str {
     FALLBACK
 }
 
-/// Which word form a number asks for: Russian has one, few and many (1, 2, 5 emails).
-/// English has two forms, and "few" never occurs there.
-pub fn plural_form(russian: bool, count: i64) -> &'static str {
+/// Which word form a number asks for in a language.
+///
+/// The dictionaries have three forms: one, few and many. Russian uses all three and looks at
+/// the last two digits (21 письмо, 22 письма, 25 писем). Polish has the same "few", but its
+/// singular is only exactly one (21 wiadomości). Czech counts 2 to 4 as "few" without looking
+/// at the tens. French and Brazilian Portuguese take the singular for zero too (0 message).
+/// The other languages have two forms, and the singular is only one.
+pub fn plural_form(locale: &str, count: i64) -> &'static str {
     let n = count.unsigned_abs();
+    let few = |n: u64| matches!(n % 10, 2..=4) && !(12..=14).contains(&(n % 100));
 
-    if russian {
-        match (n % 10, n % 100) {
+    match locale {
+        "ru" => match (n % 10, n % 100) {
             (1, tail) if tail != 11 => "one",
-            (2..=4, tail) if !(12..=14).contains(&tail) => "few",
+            _ if few(n) => "few",
             _ => "many",
-        }
-    } else if n == 1 {
-        "one"
-    } else {
-        "many"
+        },
+        "pl" if n == 1 => "one",
+        "pl" if few(n) => "few",
+        "cs" if n == 1 => "one",
+        "cs" if (2..=4).contains(&n) => "few",
+        "fr" | "pt" if n <= 1 => "one",
+        "pl" | "cs" | "fr" | "pt" => "many",
+        _ if n == 1 => "one",
+        _ => "many",
+    }
+}
+
+/// The language a dictionary is in, by its own `locale_code`.
+pub fn code_of(dict: &Dictionary) -> &str {
+    dict.get("locale_code").map(String::as_str).unwrap_or(FALLBACK)
+}
+
+/// How a language writes numbers: the thousands separator and the decimal mark.
+///
+/// Russian, Polish, Czech and French part thousands with a space that does not wrap (French
+/// with the narrow one), German, Dutch, Spanish, Italian and Portuguese with a dot; all of them
+/// write the fraction after a comma. English is the other way round: 1,234.5.
+pub fn number_marks(locale: &str) -> (char, char) {
+    match locale {
+        "en" => (',', '.'),
+        "ru" | "pl" | "cs" => ('\u{a0}', ','),
+        "fr" => ('\u{202f}', ','),
+        _ => ('.', ','),
+    }
+}
+
+/// The language's name in English: the AI assistant is told in it which language to answer in.
+pub fn english_name(locale: &str) -> &'static str {
+    match locale {
+        "ru" => "Russian",
+        "de" => "German",
+        "nl" => "Dutch",
+        "fr" => "French",
+        "es" => "Spanish",
+        "it" => "Italian",
+        "pl" => "Polish",
+        "pt" => "Brazilian Portuguese",
+        "cs" => "Czech",
+        _ => "English",
     }
 }
 
 /// A number with a word in the right form: "1 message", "21 messages".
 ///
-/// Russian needs more than singular and plural: there are three forms, and the choice depends
-/// on the last two digits. English has two forms, and its own rule:
-/// the singular is only exactly one. While the rule was shared, the English
+/// Each language has its own rule, see `plural_form`. While the rule was shared, the English
 /// interface wrote "21 message" and "91 message": in Russian twenty-one
 /// takes the singular, in English it does not.
 pub fn plural(dict: &Dictionary, base: &str, count: i64) -> String {
-    let russian = dict.get("locale_code").map(String::as_str) == Some("ru");
-    let form = plural_form(russian, count);
+    let form = plural_form(code_of(dict), count);
 
     let word = dict
         .get(&format!("{base}_{form}"))
@@ -276,7 +336,7 @@ mod tests {
     /// be lost, or would pass for a brand where there is none.
     #[test]
     fn no_word_is_named_like_a_brand_key() {
-        for locale in ["en", "ru"] {
+        for (locale, _) in SOURCES {
             let taken: Vec<_> = plain_dictionary(locale).into_keys().filter(|k| k.starts_with("skin_")).collect();
             assert!(taken.is_empty(), "{locale}: {taken:?}");
         }
@@ -307,22 +367,96 @@ mod tests {
         assert_eq!(plural(&d, "count_messages", 101), "101 messages");
     }
 
-    /// Both dictionaries must know the same words: a key forgotten in one
-    /// of them silently shows text in a foreign language.
+    /// The places a string fills in: `{n}` and `{{name|fallback}}`, without the fallback,
+    /// which every language words its own way.
+    fn holes(text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        let mut rest = text;
+        while let Some(start) = rest.find('{') {
+            let tail = &rest[start..];
+            let (hole, used) = if let Some(inner) = tail.strip_prefix("{{") {
+                match inner.find("}}") {
+                    Some(end) if !inner[..end].contains('{') => (format!("{{{{{}}}}}", inner[..end].split('|').next().unwrap_or("")), end + 4),
+                    _ => (String::new(), 1),
+                }
+            } else {
+                match tail[1..].find('}') {
+                    Some(end) if !tail[1..1 + end].is_empty() && tail[1..1 + end].chars().all(|c| c.is_ascii_lowercase() || c == '_') => (tail[..end + 2].to_string(), end + 2),
+                    _ => (String::new(), 1),
+                }
+            };
+            if !hole.is_empty() {
+                found.push(hole);
+            }
+            rest = &tail[used..];
+        }
+        found.sort();
+        found
+    }
+
+    /// Every language must know every word, and fill in the same places: a key forgotten
+    /// in one of them silently shows text in a foreign language, a lost `{n}` shows
+    /// a sentence without its number.
     #[test]
-    fn dictionaries_have_the_same_keys() {
-        let ru = dictionary("ru");
+    fn every_language_has_every_word_and_hole() {
         let en: Dictionary = serde_json::from_str(include_str!("../locales/en.json")).unwrap();
-        let ru_only: Dictionary = serde_json::from_str(include_str!("../locales/ru.json")).unwrap();
+        for (code, raw) in SOURCES {
+            let dict: Dictionary = serde_json::from_str(raw).unwrap_or_else(|e| panic!("{code}: {e}"));
+            assert_eq!(dict.get("locale_code").map(String::as_str), Some(code), "{code}: locale_code");
 
-        let mut missing_en: Vec<&String> = ru_only.keys().filter(|k| !en.contains_key(*k)).collect();
-        let mut missing_ru: Vec<&String> = en.keys().filter(|k| !ru_only.contains_key(*k)).collect();
-        missing_en.sort();
-        missing_ru.sort();
+            let mut missing: Vec<&String> = en.keys().filter(|k| !dict.contains_key(*k)).collect();
+            let mut extra: Vec<&String> = dict.keys().filter(|k| !en.contains_key(*k)).collect();
+            missing.sort();
+            extra.sort();
+            assert!(missing.is_empty(), "missing in {code}: {missing:?}");
+            assert!(extra.is_empty(), "only in {code}: {extra:?}");
 
-        assert!(missing_en.is_empty(), "missing in English: {missing_en:?}");
-        assert!(missing_ru.is_empty(), "missing in Russian: {missing_ru:?}");
-        assert!(!ru.is_empty());
+            // Russian names the email variables its own way ({{имя}}), and the code knows both
+            // sets; every other language writes the English names, the only others it knows.
+            if code == "ru" {
+                continue;
+            }
+            let mut wrong: Vec<&String> = en.keys().filter(|k| holes(&en[*k]) != holes(&dict[*k])).collect();
+            wrong.sort();
+            assert!(wrong.is_empty(), "{code} fills in other places than English: {wrong:?}");
+        }
+        assert_eq!(available().len(), SOURCES.len(), "a language file did not parse");
+    }
+
+    #[test]
+    fn holes_ignore_the_fallback() {
+        assert_eq!(holes("Hi, {{name|friend}}! {n} new"), vec!["{n}".to_string(), "{{name}}".to_string()]);
+        assert_eq!(holes("{{{name|x}}}"), holes("{{{name|y}}}"));
+        assert!(holes("{ not a hole }").is_empty());
+    }
+
+    /// Polish takes "few" by the last digit but not in the teens, and the singular only
+    /// for exactly one; Czech takes "few" for 2 to 4 only; French and Portuguese put zero
+    /// in the singular; German counts like English.
+    #[test]
+    fn each_language_picks_its_word_form() {
+        let cases = [
+            ("pl", [(0, "many"), (1, "one"), (2, "few"), (5, "many"), (12, "many"), (21, "many"), (22, "few"), (104, "few"), (112, "many")]),
+            ("cs", [(0, "many"), (1, "one"), (2, "few"), (4, "few"), (5, "many"), (12, "many"), (21, "many"), (22, "many"), (104, "many")]),
+            ("fr", [(0, "one"), (1, "one"), (2, "many"), (5, "many"), (12, "many"), (21, "many"), (22, "many"), (101, "many"), (-1, "one")]),
+            ("pt", [(0, "one"), (1, "one"), (2, "many"), (5, "many"), (12, "many"), (21, "many"), (22, "many"), (101, "many"), (-1, "one")]),
+            ("de", [(0, "many"), (1, "one"), (2, "many"), (5, "many"), (12, "many"), (21, "many"), (22, "many"), (101, "many"), (-1, "one")]),
+        ];
+        for (code, list) in cases {
+            for (n, form) in list {
+                assert_eq!(plural_form(code, n), form, "{code} {n}");
+            }
+        }
+    }
+
+    /// A browser in one of the languages gets it, regional variants included.
+    #[test]
+    fn header_picks_every_language() {
+        assert_eq!(pick_from_header(Some("de-AT,de;q=0.9")), "de");
+        assert_eq!(pick_from_header(Some("pt-BR")), "pt");
+        assert_eq!(pick_from_header(Some("cs")), "cs");
+        assert_eq!(pick_from_header(Some("ja,nl;q=0.5")), "nl");
+        assert_eq!(pick_from_header(Some("ja")), FALLBACK);
     }
 }
 

@@ -59,7 +59,7 @@ At the end it prints a one-time link to the first run. Open it in the browser to
 Options go after `sh -s --`, for example:
 
 ```sh
-curl -fsSL https://mailrust.com/install.sh | sh -s -- --version 1.1.0 --no-start
+curl -fsSL https://mailrust.com/install.sh | sh -s -- --version 1.2.0 --no-start
 ```
 
 ## Running it again

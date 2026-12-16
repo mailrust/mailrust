@@ -22,7 +22,7 @@ mailrust checks the key with a test request before it saves it, stores it encryp
 | Improve, Shorter, More formal, Friendlier | Reworks what you typed |
 | Check for mistakes | Proposes fixes one by one: **Accept**, **Skip** or **Accept all** |
 | Fix mistakes only | Corrects without rewording |
-| Translate | Into English or Russian |
+| Translate | Into English, or into the language of your interface |
 | Suggest how to continue while typing | Shows a continuation after the cursor; `Tab` accepts it |
 
 **Put it back** returns your own text.

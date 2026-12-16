@@ -127,8 +127,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_action_has_words_in_both_languages() {
-        for locale in ["ru", "en"] {
+    fn every_action_has_words_in_every_language() {
+        for (locale, _) in crate::i18n::available() {
             let dict = crate::i18n::dictionary(locale);
             for (group, actions) in GROUPS {
                 assert!(dict.get(&format!("audit_group_{group}")).is_some_and(|w| !w.is_empty()), "{locale}: no words for group {group}");
